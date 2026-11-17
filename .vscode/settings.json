@@ -1,0 +1,32 @@
+{
+  // Réglages partagés par l'équipe (versionnés). Vos préférences perso vont dans vos réglages utilisateur.
+
+  // Python : VS Code détecte automatiquement l'environnement .venv du projet
+  "python.terminal.activateEnvironment": true,
+  "python.envFile": "${workspaceFolder}/.env",
+
+  // Notebooks : s'exécutent depuis la racine, pour que "from src.config import ..." marche partout
+  "jupyter.notebookFileRoot": "${workspaceFolder}",
+  "notebook.output.scrolling": true,
+
+  // Scripts lancés avec le bouton ▶ : depuis la racine du projet
+  "python.terminal.executeInFileDir": false,
+  "terminal.integrated.env.osx": { "PYTHONPATH": "${workspaceFolder}" },
+  "terminal.integrated.env.linux": { "PYTHONPATH": "${workspaceFolder}" },
+  "terminal.integrated.env.windows": { "PYTHONPATH": "${workspaceFolder}" },
+  "python.analysis.extraPaths": ["${workspaceFolder}"],
+
+  // Fichiers
+  "files.encoding": "utf8",
+  "files.eol": "\n",
+  "files.trimTrailingWhitespace": true,
+  "files.insertFinalNewline": true,
+  "files.exclude": {
+    "**/__pycache__": true,
+    "**/.ipynb_checkpoints": true
+  },
+  "search.exclude": {
+    ".venv": true,
+    "data/raw": true
+  }
+}

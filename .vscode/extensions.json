@@ -1,0 +1,9 @@
+{
+  // VS Code propose d'installer ces extensions à l'ouverture du projet
+  "recommendations": [
+    "ms-python.python",
+    "ms-python.vscode-pylance",
+    "ms-toolsai.jupyter",
+    "ms-toolsai.datawrangler"
+  ]
+}

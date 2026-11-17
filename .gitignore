@@ -1,0 +1,27 @@
+# --- Secrets : ne jamais publier ---
+.env
+
+# --- Environnement Python ---
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# --- Données ---
+# Les téléchargements bruts sont volumineux et se retéléchargent avec les scripts.
+data/raw/*
+!data/raw/.gitkeep
+# Les fichiers saisis à la main (élections, notes de crédit) sont partagés.
+!data/raw/manuel/
+data/raw/manuel/*
+!data/raw/manuel/.gitkeep
+!data/raw/manuel/*.csv
+# data/interim et data/final sont partagés (petites tables mensuelles).
+
+# --- Système et éditeurs ---
+.DS_Store
+.idea/
+# VS Code : seuls les réglages d'équipe sont partagés
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
