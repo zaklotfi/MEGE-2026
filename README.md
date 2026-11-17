@@ -20,7 +20,7 @@ python -m src.verif_env
 
 La dernière commande doit afficher « Environnement prêt. ».
 
-La clé FRED est gratuite : créer un compte sur https://fredaccount.stlouisfed.org puis demander une clé dans « API Keys ». Chacun utilise sa propre clé ; le fichier `.env` n'est jamais envoyé sur GitHub.
+La clé FRED n'est indispensable que pour l'étape 5 (variables mondiales, Abdellah). Elle est gratuite : créer un compte sur https://fredaccount.stlouisfed.org puis demander une clé dans « API Keys ». Chacun utilise sa propre clé ; le fichier `.env` n'est jamais envoyé sur GitHub. Sans clé, la vérification affiche une simple information.
 
 ## VS Code
 

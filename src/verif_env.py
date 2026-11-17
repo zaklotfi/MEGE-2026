@@ -33,8 +33,8 @@ def main() -> int:
             print(f"  ERREUR dossier manquant : {dossier}")
 
     if not FRED_API_KEY:
-        ok = False
-        print("  ERREUR clé FRED absente : copier .env.example en .env et la remplir")
+        # La clé n'est indispensable que pour l'étape 5 (variables mondiales).
+        print("  info  clé FRED absente : seulement nécessaire pour l'étape 5 (variables mondiales)")
     else:
         try:
             from fredapi import Fred
