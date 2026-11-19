@@ -9,7 +9,7 @@ Chaque membre de l'équipe respecte les règles ci-dessous.
 ## Organisation des fichiers
 
 ```
-data/actifs.csv     périmètre validé à l'étape 1 (ticker, type, pays, secteur)
+data/actifs.csv     périmètre validé à l'étape 1 (ticker, nom, type, pays, zone, region, secteur)
 data/raw/           téléchargements bruts, jamais modifiés, non versionnés
 data/raw/manuel/    fichiers saisis à la main (elections.csv, notes_credit.csv), versionnés
 data/interim/       une table par étape, en .parquet
@@ -22,11 +22,14 @@ problemes.md        tout problème de données
 
 Chemins, période et clé FRED : toujours importer depuis `src/config.py`, jamais de chemin en dur.
 
+**Noms des tables et des colonnes : `docs/dictionnaire_variables.md` fait foi.** Chaque script produit exactement les colonnes listées pour son étape, sous ces noms. Ne jamais inventer un nom de fichier ou de colonne : s'il manque, l'ajouter d'abord au dictionnaire et prévenir l'équipe. Chemins des tables : `from src.config import PRIX_MENSUELS, MEGE_BRUT, ...` ; listes utiles : `IDENTIFIANTS`, `CATEGORIELLES`, `CIBLES`, `REFERENCES`.
+
 ## Conventions de données
 
 - **Dates** : dernier jour calendaire du mois (`pd.Timestamp`, fréquence `"ME"`), colonne `date`.
 - **Clés** : `date + ticker` pour les actifs, `date + pays` pour les tables pays, `date` seule pour le mondial.
-- **Noms de pays** : exactement ceux de `data/actifs.csv`.
+- **Noms de pays** : en minuscules sans accent (`bresil`, `coree_du_sud`, `etats_unis`), exactement ceux de `data/actifs.csv`.
+- **Variables qui ne s'appliquent pas** (macro pays pour Apple, secteur pour un ETF) : laissées vides, jamais remplies par une médiane commune aux ETF et aux entreprises.
 - **Colonnes** : `snake_case`, sans accent. Rendements en décimal (0,05 = 5 %), pas en pourcentage.
 - **Format** : tables de `data/interim` en `.parquet`, au format long, triées par `ticker, date`.
 - **Fichiers de scripts** : `src/etapeN_nom.py` (ex. `src/etape2_prix.py`). Chaque script lit dans `data/raw` et écrit **une seule** table dans `data/interim`.
