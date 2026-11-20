@@ -29,3 +29,9 @@ Un problème par ligne. Ne jamais corriger une valeur en silence : on la note ic
 | 2026-11-20 | Mohamed | 6 bis | HDB | Trends « HDFC Bank » : TooManyRequestsError | Relancer plus tard |
 | 2026-11-20 | Mohamed | 6 bis | ITUB | Trends « Itau Unibanco » : TooManyRequestsError | Relancer plus tard |
 | 2026-11-20 | Mohamed | 6 bis | ASML | GDELT timelinevolraw 2026 : HTTPError après 4 essais | Relancer cette année plus tard |
+| 2026-11-20 | Mohamed | 6 bis | PBR | Trends « Petrobras » : TooManyRequestsError | Relancer plus tard |
+| 2026-11-20 | Mohamed | 6 bis | VALE | Trends « Vale » : TooManyRequestsError | Relancer plus tard |
+| 2026-11-20 | Mohamed | 6 bis | RDY | Trends « Dr Reddy's » : TooManyRequestsError | Relancer plus tard |
+| 2026-11-20 | Mohamed | 6 bis | AMX | Trends « America Movil » : TooManyRequestsError | Relancer plus tard |
+| 2026-11-20 | Mohamed | 6 bis | ABEV | Trends « Ambev » : TooManyRequestsError | Relancer plus tard |
+| 2026-11-20 | Mohamed | 6 bis | EMBJ | Trends « Embraer » : ConnectionError | Relancer plus tard |

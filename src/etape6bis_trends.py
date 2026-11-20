@@ -2,7 +2,7 @@
 
 Colonnes (dictionnaire) : date, ticker, trends (0 à 100), trends_var_3m (variation relative sur 3 mois).
 
-    python -m src.etape6bis_trends test | complet
+    python -m src.etape6bis_trends test | complet | manquants   (manquants : relance les entreprises bloquées)
 
 Limite à lister dans le rapport : Google normalise chaque série de 0 à 100 sur TOUTE la période demandée
 (le maximum est vu en cours de route) et peut réviser ses valeurs ; on ne peut pas le corriger ici.
@@ -43,9 +43,14 @@ def construire(mode="complet"):
     mk = lire_mots_cles()
     fin = pd.Timestamp.today().normalize() + pd.offsets.MonthEnd(0) - pd.offsets.MonthEnd(1)
     debut = pd.Timestamp(DEBUT)
+    deja = None
     if mode == "test":
         mk, debut = mk.head(3), fin - pd.DateOffset(years=1)
-    morceaux = []
+    elif mode == "manquants":  # relance seulement les entreprises absentes de trends.parquet (blocages Google)
+        deja = pd.read_parquet(TRENDS)
+        mk = mk[~mk["ticker"].isin(deja["ticker"])]
+        print("À relancer :", mk["ticker"].tolist())
+    morceaux = [] if deja is None else [deja]
     for r in mk.itertuples():
         try:
             s = serie_mensuelle(r.mot_cle, debut, fin)
