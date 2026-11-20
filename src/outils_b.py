@@ -19,8 +19,18 @@ from src import config
 
 PROBLEMES = config.RACINE / "problemes.md"
 ENTETES = {"User-Agent": "MEGE-2026 academic data mining project"}
+# Certains sites (FMI) refusent (erreur 403) les programmes qui ne se présentent pas comme un navigateur.
+ENTETES_NAVIGATEUR = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+                  "Chrome/131.0 Safari/537.36",
+    "Accept": "application/json,text/plain,*/*",
+}
 URL_GDELT_DOC = "https://api.gdeltproject.org/api/v2/doc/doc"
-PAUSE_GDELT = 6.0  # secondes entre deux requêtes GDELT (le site en exige au moins 5)
+PAUSE_GDELT = 10.0  # secondes entre deux requêtes GDELT (le site en exige au moins 5 et bloque vite)
+
+
+class GdeltIndisponible(RuntimeError):
+    """GDELT ne répond plus (limite dépassée ou site saturé) : il faut relancer plus tard."""
 
 
 # ---------------------------------------------------------------- dates
@@ -57,12 +67,13 @@ def noter_probleme(etape: str, variable: str, probleme: str, decision: str = "À
 
 
 # ---------------------------------------------------------------- téléchargements
-def telecharger(url: str, params: dict | None = None, essais: int = 4, pause: float = 10.0) -> requests.Response:
+def telecharger(url: str, params: dict | None = None, essais: int = 4, pause: float = 10.0,
+                entetes: dict | None = None) -> requests.Response:
     """GET avec plusieurs essais (les sites publics coupent parfois)."""
     erreur = None
     for i in range(1, essais + 1):
         try:
-            r = requests.get(url, params=params, headers=ENTETES, timeout=60)
+            r = requests.get(url, params=params, headers=entetes or ENTETES, timeout=60)
             if r.status_code == 429:
                 raise requests.HTTPError("429 : trop de requêtes")
             r.raise_for_status()
@@ -81,19 +92,21 @@ def dossier_raw(nom: str) -> Path:
     return d
 
 
-def requete_gdelt(params: dict, essais: int = 5) -> dict:
+def requete_gdelt(params: dict, essais: int = 4) -> dict:
     """
-    Une requête à l'API GDELT DOC 2.0 avec la pause obligatoire. Quand GDELT est saturé,
-    il répond par un message texte au lieu du JSON : on attend, puis on recommence.
+    Une requête à l'API GDELT DOC 2.0, avec une pause de 10 s avant chaque appel.
+      - « 429 Please limit requests » : GDELT trouve qu'on va trop vite -> on attend 1, 2, puis 3 minutes ;
+      - erreur réseau ou délai dépassé : on attend un peu et on réessaie.
+    Après `essais` échecs, lève GdeltIndisponible (le script s'arrête proprement : relancer plus tard).
     """
     params = {**params, "format": "json"}
     for i in range(1, essais + 1):
         time.sleep(PAUSE_GDELT)
         try:
-            r = requests.get(URL_GDELT_DOC, params=params, headers=ENTETES, timeout=90)
+            r = requests.get(URL_GDELT_DOC, params=params, headers=ENTETES, timeout=30)
         except requests.RequestException as e:
-            print(f"  GDELT : erreur réseau ({e}), essai {i}/{essais}")
-            time.sleep(30 * i)
+            print(f"  GDELT : erreur réseau ({type(e).__name__}), essai {i}/{essais} ; nouvel essai dans {20 * i} s")
+            time.sleep(20 * i)
             continue
         texte = r.text.strip()
         if r.status_code == 200 and texte.startswith("{"):
@@ -103,9 +116,10 @@ def requete_gdelt(params: dict, essais: int = 5) -> dict:
                 pass
         elif r.status_code == 200 and texte == "":
             return {}
-        print(f"  GDELT : réponse inattendue ({r.status_code} « {texte[:80]} »), essai {i}/{essais}")
-        time.sleep(30 * i)
-    raise RuntimeError(f"GDELT ne répond pas pour {params.get('query')}")
+        attente = 60 * i if r.status_code == 429 else 20 * i
+        print(f"  GDELT : réponse {r.status_code} (« {texte[:60]} »), essai {i}/{essais} ; nouvel essai dans {attente} s")
+        time.sleep(attente)
+    raise GdeltIndisponible(f"GDELT ne répond pas pour {params.get('query')} après {essais} essais")
 
 
 # ---------------------------------------------------------------- sauvegarde

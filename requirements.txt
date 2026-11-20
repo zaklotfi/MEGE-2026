@@ -6,6 +6,7 @@ pandas==3.1.1
 numpy==2.5.5
 pyarrow==26.0.1
 openpyxl==3.1.5
+python-calamine==0.8.3   # lecture du fichier GPR (.xls) par pandas 3, étape 6
 
 # Collecte
 yfinance==1.8.0
