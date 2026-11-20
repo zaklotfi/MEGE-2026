@@ -1,0 +1,10 @@
+,seuil_bas,seuil_haut
+vix,13.7567,18.7533
+dollar_var_1m,-0.007,0.0079
+pente_taux,0.4533,0.93
+brent_var_3m,-0.0126,0.1236
+mom_12_1,-0.0132,0.2194
+vol_3m,0.2026,0.2916
+ret_vs_ref_1m,-0.022,0.0252
+volume_ratio,0.8288,1.0638
+drawdown_6m,-0.1936,-0.1158

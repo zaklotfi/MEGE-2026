@@ -29,6 +29,8 @@ Préfixes réservés : `y_` = cible (jamais en entrée d'un modèle) ; `rang_` =
 | 7 | `src/etape7_assemblage.py` | `data/interim/table_fusionnee.parquet` | `date + ticker` |
 | 8-9 | `src/etape8_cibles.py`, `src/etape9_controles.py` | `data/final/mege2026_brut.parquet` (+ `.csv`) | `date + ticker` |
 | 8 | `src/etape8_cibles.py` | `data/final/a_predire.parquet` (mois sans cible) | `date + ticker` |
+| DM 3 | `src/non_supervise.py` | `data/final/table_items.parquet` (terciles 0/1 + cibles en items, pour Apriori) | `date + ticker` |
+| DM 4 | `src/non_supervise.py` | `data/final/regimes.parquet` (régime de marché : calme, reprise, crise) | `date` |
 
 Tous les chemins sont dans `src/config.py` : `from src.config import PRIX_MENSUELS, MEGE_BRUT, ...`
 
