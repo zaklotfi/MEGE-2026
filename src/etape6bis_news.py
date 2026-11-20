@@ -1,0 +1,87 @@
+"""Étape 6 bis (partie A) · GDELT par entreprise (Mohamed) -> data/interim/news_entreprises.parquet.
+
+Colonnes (dictionnaire) : date, ticker, gdelt_ton_ent, gdelt_volume_ratio_ent. Vides pour les ETF.
+
+    python -m src.etape6bis_news test      # 3 entreprises, 1 an : à lancer mardi, en tâche de fond
+    python -m src.etape6bis_news complet   # toutes les entreprises (mots-clés : data/raw/manuel/mots_cles.csv)
+
+ATTENTION · À CONFIRMER PAR LE TEST : l'API GDELT DOC 2.0 ne garde qu'une fenêtre glissante récente
+(environ 3 mois). Si le test sur 1 an rend des séries vides ou tronquées, prévenir Zakaria : l'historique
+demanderait les fichiers GDELT (GKG/Events) ou BigQuery, ou le retrait de la source (décision du chef de projet).
+"""
+import sys
+import time
+from io import StringIO
+
+import pandas as pd
+
+from src.config import INTERIM, NEWS_ENTREPRISES, RAW
+from src.outils import lire_mots_cles, noter_probleme
+
+PAUSE = 6  # secondes entre deux requêtes (limitation du service)
+URL = ("https://api.gdeltproject.org/api/v2/doc/doc?query={q}%20sourcelang:english&mode={mode}&format=csv"
+       "&startdatetime={d:%Y%m%d}000000&enddatetime={f:%Y%m%d}235959")
+
+
+def lire_serie(texte: str) -> pd.Series:
+    """CSV de l'API (colonnes Date, Series, Value) -> série journalière."""
+    x = pd.read_csv(StringIO(texte))
+    x.columns = [c.strip() for c in x.columns]
+    if not {"Date", "Value"} <= set(x.columns) or x.empty:
+        return pd.Series(dtype=float)
+    # timelinevolraw renvoie deux séries par jour : "Article Count" (articles sur le mot-clé) et
+    # "Total Monitored Articles" (tous les articles suivis par GDELT). On ne garde que la première.
+    if "Series" in x.columns and (x["Series"] == "Article Count").any():
+        x = x[x["Series"] == "Article Count"]
+    x["Date"] = pd.to_datetime(x["Date"])
+    return x.groupby("Date")["Value"].mean()
+
+
+def telecharger(mot_cle, mode, debut, fin, ticker):
+    """Année par année, avec des pauses. mode : timelinevolraw (nombre d'articles) ou timelinetone."""
+    import requests
+
+    morceaux = []
+    for annee in range(debut.year, fin.year + 1):
+        d, f = max(debut, pd.Timestamp(annee, 1, 1)), min(fin, pd.Timestamp(annee, 12, 31))
+        try:
+            r = requests.get(URL.format(q=requests.utils.quote(mot_cle), mode=mode, d=d, f=f), timeout=60)
+            r.raise_for_status()
+            morceaux.append(lire_serie(r.text))
+        except Exception as e:  # noqa: BLE001
+            noter_probleme("6 bis", ticker, f"GDELT {mode} {annee} : {type(e).__name__}", "Relancer ou abandonner la source")
+        time.sleep(PAUSE)
+    return pd.concat(morceaux) if morceaux else pd.Series(dtype=float)
+
+
+def mensuel(volume: pd.Series, ton: pd.Series) -> pd.DataFrame:
+    vol_m = volume.resample("ME").sum(min_count=1)
+    ton_m = ton.resample("ME").mean()
+    df = pd.DataFrame({"volume": vol_m, "gdelt_ton_ent": ton_m})
+    # nombre d'articles du mois / moyenne des 12 mois PRÉCÉDENTS
+    df["gdelt_volume_ratio_ent"] = df["volume"] / df["volume"].shift(1).rolling(12, min_periods=12).mean()
+    return df[["gdelt_ton_ent", "gdelt_volume_ratio_ent"]]
+
+
+def construire(mode="complet"):
+    mk = lire_mots_cles()
+    fin = pd.Timestamp.today().normalize() + pd.offsets.MonthEnd(0) - pd.offsets.MonthEnd(1)  # dernier mois complet
+    debut = pd.Timestamp("2015-01-01")
+    if mode == "test":
+        mk, debut = mk.head(3), fin - pd.DateOffset(years=1)
+    morceaux = []
+    for r in mk.itertuples():
+        vol = telecharger(r.mot_cle, "timelinevolraw", debut, fin, r.ticker)
+        ton = telecharger(r.mot_cle, "timelinetone", debut, fin, r.ticker)
+        m = mensuel(vol, ton).rename_axis("date").reset_index().assign(ticker=r.ticker)
+        morceaux.append(m)
+        print(f"{r.ticker}: {m['gdelt_ton_ent'].notna().sum()} mois avec un ton, {vol.size} jours de volume")
+    out = pd.concat(morceaux)[["date", "ticker", "gdelt_ton_ent", "gdelt_volume_ratio_ent"]]
+    out = out.sort_values(["ticker", "date"]).reset_index(drop=True)
+    INTERIM.mkdir(parents=True, exist_ok=True)
+    out.to_parquet(INTERIM / ("news_entreprises_TEST.parquet" if mode == "test" else NEWS_ENTREPRISES.name))
+    return out
+
+
+if __name__ == "__main__":
+    construire(sys.argv[1] if len(sys.argv) > 1 else "complet")
