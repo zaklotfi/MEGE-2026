@@ -39,23 +39,47 @@ def lire_serie(texte: str) -> pd.Series:
     return x.groupby("Date")["Value"].mean()
 
 
+class GdeltBloque(RuntimeError):
+    """GDELT refuse toutes les requêtes : arrêter et relancer plus tard (les réponses déjà reçues sont gardées)."""
+
+
+ECHECS_MAX = 3   # requêtes d'affilée en échec (après tous les essais) avant d'arrêter
+_echecs_suite = 0
+BRUT_GDELT = RAW / "gdelt_entreprises"  # une réponse brute par (ticker, mode, période) : reprise possible
+
+
 def telecharger(mot_cle, mode, debut, fin, ticker):
-    """Année par année, avec des pauses. mode : timelinevolraw (nombre d'articles) ou timelinetone."""
+    """Année par année, avec des pauses. mode : timelinevolraw (nombre d'articles) ou timelinetone.
+
+    Chaque réponse est sauvée telle quelle dans data/raw/gdelt_entreprises/ : si le script est relancé,
+    les périodes déjà reçues ne sont pas redemandées.
+    """
     import requests
 
+    global _echecs_suite
+    BRUT_GDELT.mkdir(parents=True, exist_ok=True)
     morceaux = []
     for annee in range(debut.year, fin.year + 1):
         d, f = max(debut, pd.Timestamp(annee, 1, 1)), min(fin, pd.Timestamp(annee, 12, 31))
+        fichier = BRUT_GDELT / f"{ticker}_{mode}_{d:%Y%m%d}_{f:%Y%m%d}.csv"
+        if fichier.exists():  # déjà reçu lors d'un lancement précédent
+            morceaux.append(lire_serie(fichier.read_text(encoding="utf-8")))
+            continue
         for essai in range(1, ESSAIS + 1):  # GDELT refuse souvent (429) : on attend et on réessaie
             try:
                 r = requests.get(URL.format(q=requests.utils.quote(mot_cle), mode=mode, d=d, f=f), timeout=90)
                 r.raise_for_status()
+                fichier.write_text(r.text, encoding="utf-8")
                 morceaux.append(lire_serie(r.text))
+                _echecs_suite = 0
                 break
             except Exception as e:  # noqa: BLE001
                 if essai == ESSAIS:
+                    _echecs_suite += 1
                     noter_probleme("6 bis", ticker, f"GDELT {mode} {annee} : {type(e).__name__} après {ESSAIS} essais",
                                    "Relancer cette année plus tard")
+                    if _echecs_suite >= ECHECS_MAX:
+                        raise GdeltBloque(f"{ECHECS_MAX} requêtes d'affilée refusées : GDELT bloque, relancer plus tard")
                 else:
                     time.sleep(30 * essai)
         time.sleep(PAUSE)
