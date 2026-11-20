@@ -21,9 +21,17 @@ PAUSE = 8
 def serie_mensuelle(mot_cle: str, debut, fin) -> pd.Series:
     from pytrends.request import TrendReq
 
-    py = TrendReq(hl="en-US", tz=0, retries=3, backoff_factor=2)
-    py.build_payload([mot_cle], timeframe=f"{debut:%Y-%m-%d} {fin:%Y-%m-%d}")
-    s = py.interest_over_time()
+    # Pas de retries= ni backoff_factor= : avec urllib3 2.x, pytrends 4.9.2 plante (TypeError).
+    for essai in range(1, 4):
+        try:
+            py = TrendReq(hl="en-US", tz=0)
+            py.build_payload([mot_cle], timeframe=f"{debut:%Y-%m-%d} {fin:%Y-%m-%d}")
+            s = py.interest_over_time()
+            break
+        except Exception:  # noqa: BLE001  (Google bloque parfois : 429)
+            if essai == 3:
+                raise
+            time.sleep(60 * essai)
     return s[mot_cle].resample("ME").last() if len(s) else pd.Series(dtype=float)
 
 
