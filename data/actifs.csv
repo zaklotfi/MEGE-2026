@@ -1,0 +1,43 @@
+ticker,nom,type,pays,zone,region,secteur
+EEM,MSCI Emerging Markets,reference,,emergent,,
+URTH,MSCI World,reference,,developpe,,
+EWZ,Brésil,etf_pays,bresil,emergent,amerique_latine,
+INDA,Inde,etf_pays,inde,emergent,asie,
+MCHI,Chine,etf_pays,chine,emergent,asie,
+EWW,Mexique,etf_pays,mexique,emergent,amerique_latine,
+EZA,Afrique du Sud,etf_pays,afrique_du_sud,emergent,afrique,
+EIDO,Indonésie,etf_pays,indonesie,emergent,asie,
+TUR,Turquie,etf_pays,turquie,emergent,europe,
+EWY,Corée du Sud,etf_pays,coree_du_sud,emergent,asie,
+EWT,Taïwan,etf_pays,taiwan,emergent,asie,
+THD,Thaïlande,etf_pays,thailande,emergent,asie,
+EPOL,Pologne,etf_pays,pologne,emergent,europe,
+ECH,Chili,etf_pays,chili,emergent,amerique_latine,
+EPHE,Philippines,etf_pays,philippines,emergent,asie,
+AAPL,Apple,entreprise,etats_unis,developpe,amerique_nord,technologie
+MSFT,Microsoft,entreprise,etats_unis,developpe,amerique_nord,technologie
+ASML,ASML,entreprise,pays_bas,developpe,europe,technologie
+AMZN,Amazon,entreprise,etats_unis,developpe,amerique_nord,commerce_internet
+LVMUY,LVMH,entreprise,france,developpe,europe,commerce_internet
+JPM,JPMorgan,entreprise,etats_unis,developpe,amerique_nord,finance
+HSBC,HSBC,entreprise,royaume_uni,developpe,europe,finance
+XOM,ExxonMobil,entreprise,etats_unis,developpe,amerique_nord,energie_matieres
+TTE,TotalEnergies,entreprise,france,developpe,europe,energie_matieres
+JNJ,Johnson & Johnson,entreprise,etats_unis,developpe,amerique_nord,sante
+NVO,Novo Nordisk,entreprise,danemark,developpe,europe,sante
+NSRGY,Nestlé,entreprise,suisse,developpe,europe,consommation
+KO,Coca-Cola,entreprise,etats_unis,developpe,amerique_nord,consommation
+TM,Toyota,entreprise,japon,developpe,asie,industrie_auto
+SIEGY,Siemens,entreprise,allemagne,developpe,europe,industrie_auto
+TSM,TSMC,entreprise,taiwan,emergent,asie,technologie
+INFY,Infosys,entreprise,inde,emergent,asie,technologie
+BABA,Alibaba,entreprise,chine,emergent,asie,commerce_internet
+MELI,MercadoLibre,entreprise,uruguay,emergent,amerique_latine,commerce_internet
+HDB,HDFC Bank,entreprise,inde,emergent,asie,finance
+ITUB,Itaú,entreprise,bresil,emergent,amerique_latine,finance
+PBR,Petrobras,entreprise,bresil,emergent,amerique_latine,energie_matieres
+VALE,Vale,entreprise,bresil,emergent,amerique_latine,energie_matieres
+RDY,Dr. Reddy's,entreprise,inde,emergent,asie,sante
+AMX,América Móvil,entreprise,mexique,emergent,amerique_latine,consommation
+ABEV,Ambev,entreprise,bresil,emergent,amerique_latine,consommation
+EMBJ,Embraer,entreprise,bresil,emergent,amerique_latine,industrie_auto
