@@ -15,14 +15,11 @@ Un problème par ligne. Ne jamais corriger une valeur en silence : on la note ic
 | 2026-11-20 | Mohamed | 2 | BABA | saut de prix +37% le 2022-03-16 | À vérifier : krach réel ou split ? |
 | 2026-11-20 | Mohamed | 2 | EMBJ | saut de prix -76% le 2026-11-17 | À vérifier : krach réel ou split ? |
 | 2026-11-20 | Mohamed | 2 | PBR | saut de prix -31% le 2020-03-09 | À vérifier : krach réel ou split ? |
-| 2026-11-20 | Mohamed | 6 bis | AAPL | GDELT timelinetone 2025 : HTTPError après 4 essais | Relancer cette année plus tard |
 | 2026-11-20 | Zakaria | 4 | HDB, SIEGY, TM | Yahoo n'a aucun dividende enregistré après début 2025 pour ces ADR : div_yield_12m tombe à 0 | Donnée manquante chez Yahoo, ne pas inventer ; limite à citer |
 | 2026-11-20 | Zakaria | 4 | log_taille | Nombre d'actions Yahoo seulement à partir d'avril 2017 (EMBJ depuis 2025, TTE depuis 2021) : environ 15 % de vides en 2016-2026 | Laissé vide ; prétraitement |
 | 2026-11-20 | Zakaria | 6 bis | GDELT | API très lente le 20/11 (12-15 s par requête, 1 requête sur 3 refusée) ; aucune donnée avant 2017 | Collecte lancée la nuit ; les mois de 2016 restent vides |
-| 2026-11-20 | Mohamed | 6 bis | MSFT | GDELT timelinetone 2026 : HTTPError après 4 essais | Relancer cette année plus tard |
 | 2026-11-20 | Mohamed | 6 bis | HDB | Trends « HDFC Bank » : TooManyRequestsError | Relancé le 2026-11-20 (mode manquants) : OK |
 | 2026-11-20 | Mohamed | 6 bis | ITUB | Trends « Itau Unibanco » : TooManyRequestsError | Relancé le 2026-11-20 (mode manquants) : OK |
-| 2026-11-20 | Mohamed | 6 bis | ASML | GDELT timelinevolraw 2026 : HTTPError après 4 essais | Relancer cette année plus tard |
 | 2026-11-20 | Mohamed | 6 bis | PBR | Trends « Petrobras » : TooManyRequestsError | Relancé le 2026-11-20 (mode manquants) : OK |
 | 2026-11-20 | Mohamed | 6 bis | VALE | Trends « Vale » : TooManyRequestsError | Relancé le 2026-11-20 (mode manquants) : OK |
 | 2026-11-20 | Mohamed | 6 bis | RDY | Trends « Dr Reddy's » : TooManyRequestsError | Relancé le 2026-11-20 (mode manquants) : OK |
@@ -37,3 +34,4 @@ Un problème par ligne. Ne jamais corriger une valeur en silence : on la note ic
 | 2026-11-20 | Abdellah | 6 | epu | pas d'indice EPU publié pour ['afrique_du_sud', 'indonesie', 'turquie', 'taiwan', 'thailande', 'pologne', 'philippines'] : epu vide pour ces pays (la variable n'existe pas) | À décider en équipe |
 | 2026-11-20 | Abdellah | 6 | taiwan / inflation | la série FRED TWNPCPIPCPPPT semble être l'inflation de fin d'année (décembre sur décembre : 1,7 % en 2016, 0,0 % en 2020, 2,7 % en 2023) alors que la Banque mondiale donne la moyenne annuelle pour les 12 autres pays : pas tout à fait comparable | À décider en équipe (garder, ou laisser vide pour Taïwan) |
 | 2026-11-20 | Abdellah | 6 | gdelt_ton_pays, gdelt_volume_pays | GDELT bloque les requêtes (limite dépassée ou site saturé) : collecte arrêtée, les réponses déjà reçues sont gardées dans data/raw/gdelt_pays/ | Relancer « python -m src.etape6_pays news » plus tard |
+| 2026-11-20 | Zakaria | 6 bis | GDELT entreprises | Collecte relancée automatiquement jusqu'à obtenir les 540 périodes (27 entreprises x 2 modes x 2017-2026) ; échecs détaillés dans data/raw/gdelt_entreprises/echecs.log | En cours |

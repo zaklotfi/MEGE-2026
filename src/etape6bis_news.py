@@ -46,6 +46,24 @@ class GdeltBloque(RuntimeError):
 ECHECS_MAX = 3   # requêtes d'affilée en échec (après tous les essais) avant d'arrêter
 _echecs_suite = 0
 BRUT_GDELT = RAW / "gdelt_entreprises"  # une réponse brute par (ticker, mode, période) : reprise possible
+MODES = ("timelinevolraw", "timelinetone")
+
+
+def periodes_attendues(debut=None, fin=None) -> list:
+    """Noms des fichiers bruts attendus pour la collecte complète (27 entreprises x 2 modes x années)."""
+    fin = fin or pd.Timestamp.today().normalize() + pd.offsets.MonthEnd(0) - pd.offsets.MonthEnd(1)
+    debut = debut or pd.Timestamp(DEBUT_GDELT)
+    noms = []
+    for t in lire_mots_cles()["ticker"]:
+        for mode in MODES:
+            for annee in range(debut.year, fin.year + 1):
+                d, f = max(debut, pd.Timestamp(annee, 1, 1)), min(fin, pd.Timestamp(annee, 12, 31))
+                noms.append(f"{t}_{mode}_{d:%Y%m%d}_{f:%Y%m%d}.csv")
+    return noms
+
+
+def periodes_manquantes() -> list:
+    return [n for n in periodes_attendues() if not (BRUT_GDELT / n).exists()]
 
 
 def telecharger(mot_cle, mode, debut, fin, ticker):
@@ -76,8 +94,9 @@ def telecharger(mot_cle, mode, debut, fin, ticker):
             except Exception as e:  # noqa: BLE001
                 if essai == ESSAIS:
                     _echecs_suite += 1
-                    noter_probleme("6 bis", ticker, f"GDELT {mode} {annee} : {type(e).__name__} après {ESSAIS} essais",
-                                   "Relancer cette année plus tard")
+                    # journal technique (pas problemes.md : la veille relance jusqu'à tout obtenir)
+                    with open(BRUT_GDELT / "echecs.log", "a", encoding="utf-8") as j:
+                        j.write(f"{pd.Timestamp.now():%Y-%m-%d %H:%M} {ticker} {mode} {annee} {type(e).__name__}\n")
                     if _echecs_suite >= ECHECS_MAX:
                         raise GdeltBloque(f"{ECHECS_MAX} requêtes d'affilée refusées : GDELT bloque, relancer plus tard")
                 else:
