@@ -1,0 +1,28 @@
+ticker,mot_cle,source
+AAPL,Apple,nom usuel ; ambigu (fruit) mais l'actualité anglaise est dominée par l'entreprise
+MSFT,Microsoft,nom usuel
+ASML,ASML,nom usuel
+AMZN,Amazon,nom usuel ; ambigu (forêt amazonienne) : limite à citer dans le rapport
+LVMUY,LVMH,nom usuel
+JPM,JPMorgan,nom usuel
+HSBC,HSBC,nom usuel
+XOM,ExxonMobil,nom usuel
+TTE,TotalEnergies,nom depuis 2021 (avant : Total) : volume sous-estimé avant 2021
+JNJ,Johnson & Johnson,nom usuel
+NVO,Novo Nordisk,nom usuel
+NSRGY,Nestle,nom usuel sans accent
+KO,Coca-Cola,nom usuel
+TM,Toyota,nom usuel
+SIEGY,Siemens,nom usuel
+TSM,TSMC,nom usuel
+INFY,Infosys,nom usuel
+BABA,Alibaba,nom usuel
+MELI,MercadoLibre,nom usuel
+HDB,HDFC Bank,nom usuel
+ITUB,Itau Unibanco,nom usuel sans accent
+PBR,Petrobras,nom usuel
+VALE,Vale,nom usuel ; ambigu (mot courant) : limite à citer dans le rapport
+RDY,Dr Reddy's,nom usuel
+AMX,America Movil,nom usuel sans accent
+ABEV,Ambev,nom usuel
+EMBJ,Embraer,nom usuel

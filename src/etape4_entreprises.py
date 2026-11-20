@@ -54,7 +54,12 @@ def construire():
     if NB_ACTIONS.exists():
         a = pd.read_parquet(NB_ACTIONS)
         hist, const = a.dropna(subset=["date"]), a[a["date"].isna()].set_index("ticker")["nb_actions"]
-        df = df.drop(columns="nb_actions").merge(hist, on=["date", "ticker"], how="left")
+        # Le nombre d'actions n'est publié que certains mois (environ une fois par trimestre) :
+        # on prend le dernier nombre CONNU à la date (passé seulement, pas de fuite), au plus 6 mois avant.
+        hist = hist.dropna(subset=["nb_actions"]).sort_values("date")
+        df = pd.merge_asof(df.drop(columns="nb_actions").sort_values("date"), hist, on="date", by="ticker",
+                           direction="backward", tolerance=pd.Timedelta(days=190))
+        df = df.sort_values(["ticker", "date"]).reset_index(drop=True)
         manque = df["nb_actions"].isna() & df["ticker"].isin(const.index)
         if manque.any():  # pandas 3 : une affectation vide de type texte dans une colonne float plante
             df.loc[manque, "nb_actions"] = df.loc[manque, "ticker"].map(const).astype(float)

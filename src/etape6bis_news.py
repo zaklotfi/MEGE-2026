@@ -19,6 +19,8 @@ from src.config import INTERIM, NEWS_ENTREPRISES, RAW
 from src.outils import lire_mots_cles, noter_probleme
 
 PAUSE = 6  # secondes entre deux requêtes (limitation du service)
+ESSAIS = 4  # tentatives par requête en cas de refus (429) ou de délai dépassé
+DEBUT_GDELT = "2017-01-01"  # l'API DOC 2.0 n'a pas de données avant 2017 (vérifié le 20/11/2026)
 URL = ("https://api.gdeltproject.org/api/v2/doc/doc?query={q}%20sourcelang:english&mode={mode}&format=csv"
        "&startdatetime={d:%Y%m%d}000000&enddatetime={f:%Y%m%d}235959")
 
@@ -44,12 +46,18 @@ def telecharger(mot_cle, mode, debut, fin, ticker):
     morceaux = []
     for annee in range(debut.year, fin.year + 1):
         d, f = max(debut, pd.Timestamp(annee, 1, 1)), min(fin, pd.Timestamp(annee, 12, 31))
-        try:
-            r = requests.get(URL.format(q=requests.utils.quote(mot_cle), mode=mode, d=d, f=f), timeout=60)
-            r.raise_for_status()
-            morceaux.append(lire_serie(r.text))
-        except Exception as e:  # noqa: BLE001
-            noter_probleme("6 bis", ticker, f"GDELT {mode} {annee} : {type(e).__name__}", "Relancer ou abandonner la source")
+        for essai in range(1, ESSAIS + 1):  # GDELT refuse souvent (429) : on attend et on réessaie
+            try:
+                r = requests.get(URL.format(q=requests.utils.quote(mot_cle), mode=mode, d=d, f=f), timeout=90)
+                r.raise_for_status()
+                morceaux.append(lire_serie(r.text))
+                break
+            except Exception as e:  # noqa: BLE001
+                if essai == ESSAIS:
+                    noter_probleme("6 bis", ticker, f"GDELT {mode} {annee} : {type(e).__name__} après {ESSAIS} essais",
+                                   "Relancer cette année plus tard")
+                else:
+                    time.sleep(30 * essai)
         time.sleep(PAUSE)
     return pd.concat(morceaux) if morceaux else pd.Series(dtype=float)
 
@@ -66,7 +74,7 @@ def mensuel(volume: pd.Series, ton: pd.Series) -> pd.DataFrame:
 def construire(mode="complet"):
     mk = lire_mots_cles()
     fin = pd.Timestamp.today().normalize() + pd.offsets.MonthEnd(0) - pd.offsets.MonthEnd(1)  # dernier mois complet
-    debut = pd.Timestamp("2015-01-01")
+    debut = pd.Timestamp(DEBUT_GDELT)
     if mode == "test":
         mk, debut = mk.head(3), fin - pd.DateOffset(years=1)
     morceaux = []
