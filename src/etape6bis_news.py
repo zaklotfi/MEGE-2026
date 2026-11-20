@@ -4,6 +4,7 @@ Colonnes (dictionnaire) : date, ticker, gdelt_ton_ent, gdelt_volume_ratio_ent. V
 
     python -m src.etape6bis_news test      # 3 entreprises, 1 an : à lancer mardi, en tâche de fond
     python -m src.etape6bis_news complet   # toutes les entreprises (mots-clés : data/raw/manuel/mots_cles.csv)
+    python -m src.etape6bis_news complet inverse   # même chose en partant de la fin (2e ordinateur)
 
 ATTENTION · À CONFIRMER PAR LE TEST : l'API GDELT DOC 2.0 ne garde qu'une fenêtre glissante récente
 (environ 3 mois). Si le test sur 1 an rend des séries vides ou tronquées, prévenir Zakaria : l'historique
@@ -114,8 +115,11 @@ def mensuel(volume: pd.Series, ton: pd.Series) -> pd.DataFrame:
     return df[["gdelt_ton_ent", "gdelt_volume_ratio_ent"]]
 
 
-def construire(mode="complet"):
+def construire(mode="complet", ordre="normal"):
+    """ordre="inverse" : commence par la fin de la liste (pour partager la collecte entre deux ordinateurs)."""
     mk = lire_mots_cles()
+    if ordre == "inverse":
+        mk = mk.iloc[::-1].reset_index(drop=True)
     fin = pd.Timestamp.today().normalize() + pd.offsets.MonthEnd(0) - pd.offsets.MonthEnd(1)  # dernier mois complet
     debut = pd.Timestamp(DEBUT_GDELT)
     if mode == "test":
@@ -135,4 +139,4 @@ def construire(mode="complet"):
 
 
 if __name__ == "__main__":
-    construire(sys.argv[1] if len(sys.argv) > 1 else "complet")
+    construire(sys.argv[1] if len(sys.argv) > 1 else "complet", sys.argv[2] if len(sys.argv) > 2 else "normal")

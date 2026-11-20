@@ -16,6 +16,10 @@ data/raw/*
 data/raw/manuel/*
 !data/raw/manuel/.gitkeep
 !data/raw/manuel/*.csv
+# Réponses brutes de GDELT entreprises : partagées pour répartir la collecte entre deux ordinateurs.
+!data/raw/gdelt_entreprises/
+data/raw/gdelt_entreprises/*
+!data/raw/gdelt_entreprises/*.csv
 # data/interim et data/final sont partagés (petites tables mensuelles).
 
 # --- Système et éditeurs ---
