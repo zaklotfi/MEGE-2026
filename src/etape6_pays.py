@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import time
 
 import pandas as pd
 
@@ -411,32 +412,46 @@ def faire_risque(pays: pd.DataFrame) -> None:
     sauver(t, RISQUE_PAYS, ["date", "pays"])
 
 
-def faire_news(pays: pd.DataFrame) -> None:
+def faire_news(pays: pd.DataFrame, patient: bool = False) -> None:
+    """
+    patient=False : s'arrête dès que GDELT bloque deux séries d'affilée (on relance plus tard).
+    patient=True  : quand GDELT bloque, attend 10 minutes et réessaie la même série (jusqu'à 6 fois) ;
+                    à lancer dans un terminal à part et à laisser tourner (1 à 3 heures).
+    """
     series, echecs, d_affilee = {}, [], 0
     total = len(pays) * len(MODES_GDELT)
-    print(f"GDELT : {total} séries à récupérer (pause de 10 s entre deux requêtes ; déjà téléchargé = sauté)")
+    print(f"GDELT : {total} séries à récupérer (pause de 10 s entre deux requêtes ; déjà téléchargé = sauté)"
+          + (" ; mode patient : 10 min d'attente quand GDELT bloque" if patient else ""))
     n = 0
     for _, p in pays.iterrows():
         for mode, (col, methode) in MODES_GDELT.items():
             n += 1
             print(f"[{n}/{total}] {p.pays} · {col}")
-            try:
-                series[(p.pays, col)] = agreger_mois(serie_gdelt(p.iso3, p.requete_gdelt, mode), methode)
-                d_affilee = 0
-            except GdeltIndisponible:
-                echecs.append(f"{p.pays}/{col}")
-                d_affilee += 1
-                if d_affilee >= 2:
-                    noter_probleme(ETAPE, "gdelt_ton_pays, gdelt_volume_pays",
-                                   "GDELT bloque les requêtes (limite dépassée ou site saturé) : collecte arrêtée, "
-                                   "les réponses déjà reçues sont gardées dans data/raw/gdelt_pays/",
-                                   "Relancer « python -m src.etape6_pays news » plus tard")
-                    print("\nGDELT bloque en ce moment. Rien n'est perdu : relance la même commande dans 1 heure,"
-                          " elle reprendra où elle s'est arrêtée. news_pays.parquet n'a pas été écrit.")
-                    return
+            for tentative in range(1, 8):
+                try:
+                    series[(p.pays, col)] = agreger_mois(serie_gdelt(p.iso3, p.requete_gdelt, mode), methode)
+                    d_affilee = 0
+                    break
+                except GdeltIndisponible:
+                    if patient and tentative <= 6:
+                        print(f"  GDELT bloque : nouvel essai de cette série dans 10 minutes ({tentative}/6)")
+                        time.sleep(600)
+                        continue
+                    echecs.append(f"{p.pays}/{col}")
+                    d_affilee += 1
+                    break
+            if not patient and d_affilee >= 2:
+                noter_probleme(ETAPE, "gdelt_ton_pays, gdelt_volume_pays",
+                               "GDELT bloque les requêtes (limite dépassée ou site saturé) : collecte arrêtée, "
+                               "les réponses déjà reçues sont gardées dans data/raw/gdelt_pays/",
+                               "Relancer « python -m src.etape6_pays news --patient »")
+                print("\nGDELT bloque en ce moment. Rien n'est perdu : relance avec"
+                      " « python -m src.etape6_pays news --patient » et laisse tourner."
+                      " news_pays.parquet n'a pas été écrit.")
+                return
     if echecs:
         noter_probleme(ETAPE, ", ".join(echecs), "GDELT n'a pas répondu pour ces séries : laissées vides",
-                       "Relancer « python -m src.etape6_pays news » pour les compléter")
+                       "Relancer « python -m src.etape6_pays news --patient » pour les compléter")
     t = construire_news(series, pays)
     print("\nPremier mois avec des données GDELT par pays :")
     print(t.dropna(subset=["gdelt_ton_pays"]).groupby("pays")["date"].min().dt.date.to_string())
@@ -447,6 +462,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("partie", nargs="?", default="tout", choices=["tout", "macro", "risque", "news"])
     parser.add_argument("--petit", action="store_true", help="5 pays seulement (test de bout en bout)")
+    parser.add_argument("--patient", action="store_true", help="GDELT : attendre 10 min et réessayer au lieu de s'arrêter")
     args = parser.parse_args()
     pays = selection_pays(args.petit)
     if args.partie in ("tout", "macro"):
@@ -454,7 +470,7 @@ def main() -> None:
     if args.partie in ("tout", "risque"):
         faire_risque(pays)
     if args.partie in ("tout", "news"):
-        faire_news(pays)
+        faire_news(pays, patient=args.patient)
 
 
 if __name__ == "__main__":
