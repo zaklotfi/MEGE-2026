@@ -143,9 +143,15 @@ def construire(mode="complet", ordre="normal"):
     for r in mk.itertuples():
         vol = telecharger(r.mot_cle, "timelinevolraw", debut, fin, r.ticker)
         ton = telecharger(r.mot_cle, "timelinetone", debut, fin, r.ticker)
+        if vol.empty or ton.empty:  # refusé par GDELT : on passe à la suivante, redemandée au prochain passage
+            print(f"{r.ticker}: pas encore reçu (GDELT a refusé), redemandé au prochain passage")
+            continue
         m = mensuel(vol, ton).rename_axis("date").reset_index().assign(ticker=r.ticker)
         morceaux.append(m)
         print(f"{r.ticker}: {m['gdelt_ton_ent'].notna().sum()} mois avec un ton, {vol.size} jours de volume")
+    if not morceaux:
+        print("Aucune entreprise reçue pour l'instant : rien à écrire.")
+        return None
     out = pd.concat(morceaux)[["date", "ticker", "gdelt_ton_ent", "gdelt_volume_ratio_ent"]]
     out = out.sort_values(["ticker", "date"]).reset_index(drop=True)
     INTERIM.mkdir(parents=True, exist_ok=True)
