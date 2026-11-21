@@ -50,60 +50,75 @@ BRUT_GDELT = RAW / "gdelt_entreprises"  # une réponse brute par (ticker, mode, 
 MODES = ("timelinevolraw", "timelinetone")
 
 
-def periodes_attendues(debut=None, fin=None) -> list:
-    """Noms des fichiers bruts attendus pour la collecte complète (27 entreprises x 2 modes x années)."""
-    fin = fin or pd.Timestamp.today().normalize() + pd.offsets.MonthEnd(0) - pd.offsets.MonthEnd(1)
-    debut = debut or pd.Timestamp(DEBUT_GDELT)
-    noms = []
-    for t in lire_mots_cles()["ticker"]:
-        for mode in MODES:
-            for annee in range(debut.year, fin.year + 1):
-                d, f = max(debut, pd.Timestamp(annee, 1, 1)), min(fin, pd.Timestamp(annee, 12, 31))
-                noms.append(f"{t}_{mode}_{d:%Y%m%d}_{f:%Y%m%d}.csv")
-    return noms
+def _fin_par_defaut():
+    return pd.Timestamp.today().normalize() + pd.offsets.MonthEnd(0) - pd.offsets.MonthEnd(1)  # dernier mois complet
+
+
+def _fichiers_annuels(ticker, mode, debut, fin) -> list:
+    out = []
+    for annee in range(debut.year, fin.year + 1):
+        d, f = max(debut, pd.Timestamp(annee, 1, 1)), min(fin, pd.Timestamp(annee, 12, 31))
+        out.append(BRUT_GDELT / f"{ticker}_{mode}_{d:%Y%m%d}_{f:%Y%m%d}.csv")
+    return out
+
+
+def _fichier_periode(ticker, mode, debut, fin):
+    return BRUT_GDELT / f"{ticker}_{mode}_{debut:%Y%m%d}_{fin:%Y%m%d}.csv"
+
+
+def deja_recu(ticker, mode, debut=None, fin=None) -> bool:
+    """Vrai si la série complète est là : soit le fichier de toute la période, soit les 10 fichiers annuels."""
+    debut, fin = debut or pd.Timestamp(DEBUT_GDELT), fin or _fin_par_defaut()
+    return _fichier_periode(ticker, mode, debut, fin).exists() or all(
+        f.exists() for f in _fichiers_annuels(ticker, mode, debut, fin))
 
 
 def periodes_manquantes() -> list:
-    return [n for n in periodes_attendues() if not (BRUT_GDELT / n).exists()]
+    """Séries encore à demander (au plus 27 entreprises x 2 modes = 54)."""
+    return [f"{t}_{m}" for t in lire_mots_cles()["ticker"] for m in MODES if not deja_recu(t, m)]
 
 
 def telecharger(mot_cle, mode, debut, fin, ticker):
-    """Année par année, avec des pauses. mode : timelinevolraw (nombre d'articles) ou timelinetone.
+    """Série journalière d'une entreprise. mode : timelinevolraw (nombre d'articles) ou timelinetone.
 
-    Chaque réponse est sauvée telle quelle dans data/raw/gdelt_entreprises/ : si le script est relancé,
-    les périodes déjà reçues ne sont pas redemandées.
+    1. Si les 10 réponses annuelles sont déjà dans data/raw/gdelt_entreprises/, on les relit.
+    2. Sinon, UNE seule requête couvre toute la période 2017-2026 (testé le 21/11 : GDELT renvoie bien
+       une valeur par jour sur 10 ans). Une requête au lieu de 10 : c'est ce qui rend la collecte faisable,
+       car GDELT n'accepte qu'une requête toutes les 5 secondes et en refuse beaucoup.
+    Chaque réponse est sauvée telle quelle : une relance ne redemande jamais ce qui est déjà reçu.
     """
     import requests
 
     global _echecs_suite
     BRUT_GDELT.mkdir(parents=True, exist_ok=True)
-    morceaux = []
-    for annee in range(debut.year, fin.year + 1):
-        d, f = max(debut, pd.Timestamp(annee, 1, 1)), min(fin, pd.Timestamp(annee, 12, 31))
-        fichier = BRUT_GDELT / f"{ticker}_{mode}_{d:%Y%m%d}_{f:%Y%m%d}.csv"
-        if fichier.exists():  # déjà reçu lors d'un lancement précédent
-            morceaux.append(lire_serie(fichier.read_text(encoding="utf-8")))
-            continue
-        for essai in range(1, ESSAIS + 1):  # GDELT refuse souvent (429) : on attend et on réessaie
-            try:
-                r = requests.get(URL.format(q=requests.utils.quote(mot_cle), mode=mode, d=d, f=f), timeout=90)
-                r.raise_for_status()
-                fichier.write_text(r.text, encoding="utf-8")
-                morceaux.append(lire_serie(r.text))
-                _echecs_suite = 0
-                break
-            except Exception as e:  # noqa: BLE001
-                if essai == ESSAIS:
-                    _echecs_suite += 1
-                    # journal technique (pas problemes.md : la veille relance jusqu'à tout obtenir)
-                    with open(BRUT_GDELT / "echecs.log", "a", encoding="utf-8") as j:
-                        j.write(f"{pd.Timestamp.now():%Y-%m-%d %H:%M} {ticker} {mode} {annee} {type(e).__name__}\n")
-                    if _echecs_suite >= ECHECS_MAX:
-                        raise GdeltBloque(f"{ECHECS_MAX} requêtes d'affilée refusées : GDELT bloque, relancer plus tard")
-                else:
-                    time.sleep(30 * essai)
-        time.sleep(PAUSE)
-    return pd.concat(morceaux) if morceaux else pd.Series(dtype=float)
+    annuels = _fichiers_annuels(ticker, mode, debut, fin)
+    if all(f.exists() for f in annuels):
+        return pd.concat([lire_serie(f.read_text(encoding="utf-8")) for f in annuels])
+    fichier = _fichier_periode(ticker, mode, debut, fin)
+    if fichier.exists():
+        return lire_serie(fichier.read_text(encoding="utf-8"))
+    for essai in range(1, ESSAIS + 1):  # GDELT refuse souvent (429) : on attend et on réessaie
+        try:
+            r = requests.get(URL.format(q=requests.utils.quote(mot_cle), mode=mode, d=debut, f=fin), timeout=180)
+            r.raise_for_status()
+            serie = lire_serie(r.text)
+            if serie.empty:
+                raise ValueError("réponse vide")
+            fichier.write_text(r.text, encoding="utf-8")
+            _echecs_suite = 0
+            time.sleep(PAUSE)
+            return serie
+        except Exception as e:  # noqa: BLE001
+            if essai < ESSAIS:
+                time.sleep(30 * essai)
+                continue
+            _echecs_suite += 1
+            with open(BRUT_GDELT / "echecs.log", "a", encoding="utf-8") as j:  # journal technique
+                j.write(f"{pd.Timestamp.now():%Y-%m-%d %H:%M} {ticker} {mode} 2017-2026 {type(e).__name__}\n")
+            if _echecs_suite >= ECHECS_MAX:
+                raise GdeltBloque(f"{ECHECS_MAX} requêtes d'affilée refusées : GDELT bloque, relancer plus tard")
+    time.sleep(PAUSE)
+    return pd.Series(dtype=float)
 
 
 def mensuel(volume: pd.Series, ton: pd.Series) -> pd.DataFrame:
