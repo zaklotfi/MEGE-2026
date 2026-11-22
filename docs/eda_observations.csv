@@ -1,0 +1,10 @@
+observation
+"Panel de 40 actifs × 129 mois = 5160 lignes (3483 entreprises-mois, 1677 ETF-mois)."
+"Rendement mensuel moyen +1.28% (médiane +1.09%), écart-type 8.47% : le bruit domine le signal ; aplatissement 3.1 (queues épaisses)."
+"Volatilité annualisée médiane : ETF 21.3%, entreprises 25.7%."
+"Persistance : corr(vol_1m, y_vol_1m) = 0.51 contre corr(ret_1m, y_ret_1m) = -0.01 : la volatilité est prévisible, le rendement très peu."
+Pire mois : 03/2020 (rendement moyen -18.1%) ; mois de VIX élevé : volatilité moyenne 35.1% contre 24.4%.
+"y_vol_1m, ETF pays (train) : vol_1m (+0.58), drawdown_6m (-0.49), vix (+0.41)."
+"y_vol_1m, entreprises (train) : vol_1m (+0.66), drawdown_6m (-0.53), beta_12m (+0.43)."
+"y_ret_1m, ETF pays (train) : vol_1m (+0.12), pente_taux (+0.10), mom_12_1 (-0.10) : corrélations faibles."
+"y_ret_1m, entreprises (train) : drawdown_6m (-0.08), brent_var_1m (+0.07), beta_12m (+0.07)."
