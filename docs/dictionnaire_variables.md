@@ -145,7 +145,7 @@ Ces colonnes arrivent par `merge_asof` sur `pays`. Elles sont vides pour les ent
 | `note_credit` | `date + pays` | 1 à 21 | Note souveraine S&P convertie (21 = AAA), à sa date d'annonce |
 | `note_var_12m` | `date + pays` | crans | Variation de la note sur 12 mois |
 | `surprise_bpa` | `date + ticker` | décimal | (BPA publié − BPA attendu) / \|BPA attendu\|, à partir du mois de publication |
-| `esg_score` | `ticker` | score | Score ESG (valeur fixe, limite listée pour le rapport) |
+| `esg_score` | `ticker` | score | **Non produit** : aucune source gratuite (limite listée pour le rapport) |
 | `volume_dollar_ratio` | `date + ticker` | sans unité | (prix × volume) du mois / moyenne des 12 mois précédents |
 
 ## 7. Assemblage · Zakaria (C)

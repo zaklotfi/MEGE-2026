@@ -1,0 +1,53 @@
+pays,date_election,type_election,prevue,date_annonce,source,verifie,remarque
+bresil,2018-10-07,generales (1er tour),oui,,https://en.wikipedia.org/wiki/2018_Brazilian_general_election,non,
+bresil,2018-10-28,presidentielle (2e tour),oui,,https://en.wikipedia.org/wiki/2018_Brazilian_general_election,non,
+bresil,2022-10-02,generales (1er tour),oui,,https://en.wikipedia.org/wiki/2022_Brazilian_general_election,non,
+bresil,2022-10-30,presidentielle (2e tour),oui,,https://en.wikipedia.org/wiki/2022_Brazilian_general_election,non,
+bresil,2026-10-04,generales (1er tour),oui,,https://en.wikipedia.org/wiki/2026_Brazilian_general_election,non,date prévue par la Constitution
+inde,2019-04-11,legislatives (debut du vote),oui,,https://en.wikipedia.org/wiki/2019_Indian_general_election,non,vote du 11/04 au 19/05 ; résultats le 23/05
+inde,2024-04-19,legislatives (debut du vote),oui,,https://en.wikipedia.org/wiki/2024_Indian_general_election,non,vote du 19/04 au 01/06 ; résultats le 04/06
+mexique,2018-07-01,generales,oui,,https://en.wikipedia.org/wiki/2018_Mexican_general_election,non,
+mexique,2021-06-06,legislatives (mi-mandat),oui,,https://en.wikipedia.org/wiki/2021_Mexican_legislative_election,non,
+mexique,2024-06-02,generales,oui,,https://en.wikipedia.org/wiki/2024_Mexican_general_election,non,
+afrique_du_sud,2019-05-08,generales,oui,,https://en.wikipedia.org/wiki/2019_South_African_general_election,non,
+afrique_du_sud,2024-05-29,generales,oui,,https://en.wikipedia.org/wiki/2024_South_African_general_election,non,
+indonesie,2019-04-17,generales,oui,,https://en.wikipedia.org/wiki/2019_Indonesian_general_election,non,
+indonesie,2024-02-14,generales,oui,,https://en.wikipedia.org/wiki/2024_Indonesian_general_election,non,
+turquie,2015-11-01,legislatives anticipees,non,2015-08-24,https://en.wikipedia.org/wiki/November_2015_Turkish_parliamentary_election,non,date d'annonce à vérifier
+turquie,2017-04-16,referendum constitutionnel,oui,,https://en.wikipedia.org/wiki/2017_Turkish_constitutional_referendum,non,
+turquie,2018-06-24,generales anticipees,non,2018-04-18,https://en.wikipedia.org/wiki/2018_Turkish_general_election,non,date d'annonce à vérifier
+turquie,2023-05-14,generales (1er tour),oui,,https://en.wikipedia.org/wiki/2023_Turkish_presidential_election,non,
+turquie,2023-05-28,presidentielle (2e tour),oui,,https://en.wikipedia.org/wiki/2023_Turkish_presidential_election,non,
+coree_du_sud,2016-04-13,legislatives,oui,,https://en.wikipedia.org/wiki/2016_South_Korean_legislative_election,non,
+coree_du_sud,2017-05-09,presidentielle anticipee,non,2017-03-15,https://en.wikipedia.org/wiki/2017_South_Korean_presidential_election,non,après la destitution du 10/03/2017 ; date d'annonce à vérifier
+coree_du_sud,2020-04-15,legislatives,oui,,https://en.wikipedia.org/wiki/2020_South_Korean_legislative_election,non,
+coree_du_sud,2022-03-09,presidentielle,oui,,https://en.wikipedia.org/wiki/2022_South_Korean_presidential_election,non,
+coree_du_sud,2024-04-10,legislatives,oui,,https://en.wikipedia.org/wiki/2024_South_Korean_legislative_election,non,
+coree_du_sud,2025-06-03,presidentielle anticipee,non,2025-04-08,https://en.wikipedia.org/wiki/2025_South_Korean_presidential_election,non,après la destitution du 04/04/2025 ; date d'annonce à vérifier
+taiwan,2016-01-16,generales,oui,,https://en.wikipedia.org/wiki/2016_Taiwanese_general_election,non,
+taiwan,2020-01-11,generales,oui,,https://en.wikipedia.org/wiki/2020_Taiwanese_general_election,non,
+taiwan,2024-01-13,generales,oui,,https://en.wikipedia.org/wiki/2024_Taiwanese_general_election,non,
+thailande,2019-03-24,legislatives,oui,,https://en.wikipedia.org/wiki/2019_Thai_general_election,non,
+thailande,2023-05-14,legislatives,oui,,https://en.wikipedia.org/wiki/2023_Thai_general_election,non,
+pologne,2015-05-10,presidentielle (1er tour),oui,,https://en.wikipedia.org/wiki/2015_Polish_presidential_election,non,
+pologne,2015-05-24,presidentielle (2e tour),oui,,https://en.wikipedia.org/wiki/2015_Polish_presidential_election,non,
+pologne,2015-10-25,legislatives,oui,,https://en.wikipedia.org/wiki/2015_Polish_parliamentary_election,non,
+pologne,2019-10-13,legislatives,oui,,https://en.wikipedia.org/wiki/2019_Polish_parliamentary_election,non,
+pologne,2020-06-28,presidentielle (1er tour),non,2020-06-03,https://en.wikipedia.org/wiki/2020_Polish_presidential_election,non,reportée (Covid) ; date d'annonce à vérifier
+pologne,2020-07-12,presidentielle (2e tour),non,2020-06-03,https://en.wikipedia.org/wiki/2020_Polish_presidential_election,non,
+pologne,2023-10-15,legislatives,oui,,https://en.wikipedia.org/wiki/2023_Polish_parliamentary_election,non,
+pologne,2025-05-18,presidentielle (1er tour),oui,,https://en.wikipedia.org/wiki/2025_Polish_presidential_election,non,
+pologne,2025-06-01,presidentielle (2e tour),oui,,https://en.wikipedia.org/wiki/2025_Polish_presidential_election,non,
+chili,2017-11-19,generales (1er tour),oui,,https://en.wikipedia.org/wiki/2017_Chilean_general_election,non,
+chili,2017-12-17,presidentielle (2e tour),oui,,https://en.wikipedia.org/wiki/2017_Chilean_general_election,non,
+chili,2020-10-25,referendum constitutionnel,oui,,https://en.wikipedia.org/wiki/2020_Chilean_national_plebiscite,non,
+chili,2021-11-21,generales (1er tour),oui,,https://en.wikipedia.org/wiki/2021_Chilean_general_election,non,
+chili,2021-12-19,presidentielle (2e tour),oui,,https://en.wikipedia.org/wiki/2021_Chilean_general_election,non,
+chili,2022-09-04,referendum constitutionnel,oui,,https://en.wikipedia.org/wiki/2022_Chilean_national_plebiscite,non,
+chili,2023-12-17,referendum constitutionnel,oui,,https://en.wikipedia.org/wiki/2023_Chilean_national_plebiscite,non,
+chili,2025-11-16,generales (1er tour),oui,,https://en.wikipedia.org/wiki/2025_Chilean_general_election,non,
+chili,2025-12-14,presidentielle (2e tour),oui,,https://en.wikipedia.org/wiki/2025_Chilean_general_election,non,
+philippines,2016-05-09,generales,oui,,https://en.wikipedia.org/wiki/2016_Philippine_general_election,non,
+philippines,2019-05-13,mi-mandat,oui,,https://en.wikipedia.org/wiki/2019_Philippine_general_election,non,
+philippines,2022-05-09,generales,oui,,https://en.wikipedia.org/wiki/2022_Philippine_general_election,non,
+philippines,2025-05-12,mi-mandat,oui,,https://en.wikipedia.org/wiki/2025_Philippine_general_election,non,
