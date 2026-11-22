@@ -10,6 +10,7 @@ ATTENTION · À CONFIRMER PAR LE TEST : l'API GDELT DOC 2.0 ne garde qu'une fen�
 (environ 3 mois). Si le test sur 1 an rend des séries vides ou tronquées, prévenir Zakaria : l'historique
 demanderait les fichiers GDELT (GKG/Events) ou BigQuery, ou le retrait de la source (décision du chef de projet).
 """
+import re
 import sys
 import time
 from io import StringIO
@@ -24,6 +25,17 @@ ESSAIS = 4  # tentatives par requête en cas de refus (429) ou de délai dépass
 DEBUT_GDELT = "2017-01-01"  # l'API DOC 2.0 n'a pas de données avant 2017 (vérifié le 20/11/2026)
 URL = ("https://api.gdeltproject.org/api/v2/doc/doc?query={q}%20sourcelang:english&mode={mode}&format=csv"
        "&startdatetime={d:%Y%m%d}000000&enddatetime={f:%Y%m%d}235959")
+
+
+def requete_gdelt(mot_cle: str) -> str:
+    """Mot-clé -> requête GDELT. Les noms avec ponctuation (& - ') bloquaient les requêtes : la ponctuation est
+    retirée et le nom devient une expression exacte entre guillemets ("Johnson Johnson" trouve « Johnson & Johnson »,
+    car GDELT ignore la ponctuation des articles). Les autres noms restent tels quels (comme lors de leur collecte)."""
+    if not re.search(r"[&'’\-]", mot_cle):
+        return mot_cle
+    propre = re.sub(r"['’]s\b", "", mot_cle)                 # possessif : Dr Reddy's -> Dr Reddy
+    propre = " ".join(re.sub(r"[&'’\-]", " ", propre).split())
+    return f'"{propre}"'
 
 
 def lire_serie(texte: str) -> pd.Series:
@@ -99,7 +111,7 @@ def telecharger(mot_cle, mode, debut, fin, ticker):
         return lire_serie(fichier.read_text(encoding="utf-8"))
     for essai in range(1, ESSAIS + 1):  # GDELT refuse souvent (429) : on attend et on réessaie
         try:
-            r = requests.get(URL.format(q=requests.utils.quote(mot_cle), mode=mode, d=debut, f=fin), timeout=180)
+            r = requests.get(URL.format(q=requests.utils.quote(requete_gdelt(mot_cle)), mode=mode, d=debut, f=fin), timeout=180)
             r.raise_for_status()
             serie = lire_serie(r.text)
             if serie.empty:
