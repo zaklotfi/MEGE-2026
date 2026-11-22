@@ -24,6 +24,9 @@ from src.config import (ACTIFS, COMPLEMENTS_ENTREPRISES, COMPLEMENTS_PAYS, ELECT
                         PRIX_MENSUELS, RAW)
 
 BPA = RAW / "bpa_yahoo.parquet"
+# ADR dont Yahoo n'a presque pas de BPA : on lit la cotation d'origine (même entreprise, monnaie locale ;
+# la surprise est un pourcentage, donc la monnaie ne change rien). Vérifié le 22/11/2026 : 48 publications chacune.
+COTATION_BPA = {"HSBC": "HSBA.L", "TM": "7203.T", "SIEGY": "SIE.DE", "RDY": "DRREDDY.NS"}
 ECHELLE_SP = ["SD", "CC", "CCC-", "CCC", "CCC+", "B-", "B", "B+", "BB-", "BB", "BB+", "BBB-", "BBB", "BBB+",
               "A-", "A", "A+", "AA-", "AA", "AA+", "AAA"]  # rang 1 (D/SD) ... 21 (AAA)
 NOTE_EN_NOMBRE = {n: i + 1 for i, n in enumerate(ECHELLE_SP)}
@@ -35,9 +38,11 @@ def telecharger():
     a = pd.read_csv(ACTIFS)
     res = []
     for t in a.loc[a["type"] == "entreprise", "ticker"]:
-        e = yf.Ticker(t).get_earnings_dates(limit=100)
+        source = COTATION_BPA.get(t, t)
+        e = yf.Ticker(source).get_earnings_dates(limit=100)
         if e is not None and len(e):
-            e = e.reset_index().rename(columns={e.index.name or "index": "date_publication"}).assign(ticker=t)
+            e = e.reset_index().rename(columns={e.index.name or "index": "date_publication"})
+            e = e.assign(ticker=t, cotation_source=source)
             res.append(e)
         time.sleep(1)
     pd.concat(res, ignore_index=True).to_parquet(BPA)
