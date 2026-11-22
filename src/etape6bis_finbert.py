@@ -6,6 +6,7 @@ Trois commandes, dans l'ordre :
   1) Récupérer les titres (sur ton PC) :
        python -m src.etape6bis_finbert titres --test     # test : 3 entreprises, 1 an (3 requêtes)
        python -m src.etape6bis_finbert titres            # tout : 27 entreprises x 10 ans (~270 requêtes)
+       python -m src.etape6bis_finbert titres --inverse  # même chose en partant de la fin (2e ordinateur)
      Source : API GDELT DOC 2.0 (mode artlist, format csv), UNE requête par entreprise et par an,
      250 titres au plus, en anglais, mots-clés de data/raw/manuel/mots_cles.csv. Chaque réponse est
      gardée telle quelle dans data/raw/gdelt_titres/<TICKER>_<AAAA>.csv (jamais redemandée).
@@ -183,16 +184,18 @@ def nettoyer(df: pd.DataFrame) -> pd.DataFrame:
     return df.sort_values(["ticker", "publie"]).reset_index(drop=True)
 
 
-def commande_titres(test: bool) -> None:
+def commande_titres(test: bool, inverse: bool = False) -> None:
     from src.outils import lire_mots_cles
     from src.outils_b import dernier_mois_complet, noter_probleme
-    from src.etape6bis_news import requete_gdelt   # nettoyage commun (Zakaria) : & - ' bloquaient GDELT
+    from src.etape6bis_news import REQUETES_SPECIALES, requete_gdelt   # nettoyage commun : & - ' bloquaient GDELT
     fin_max = dernier_mois_complet().normalize()
     mk = lire_mots_cles()
     if test:
         mk, annees = mk[mk["ticker"].isin(TICKERS_TEST)], [ANNEE_TEST]
     else:
         annees = list(range(int(DEBUT_GDELT[:4]), fin_max.year + 1))
+    if inverse:  # 2e ordinateur : part de la fin de la liste (les réponses sont partagées par GitHub)
+        mk, annees = mk.iloc[::-1].reset_index(drop=True), annees[::-1]
     total = len(mk) * len(annees)
     deja = sum((dossier_titres() / f"{t}_{a}.csv").exists() for t in mk["ticker"] for a in annees)
     print(f"{total} requêtes en tout, {deja} déjà reçues ; pause de {PAUSE} s entre deux requêtes")
@@ -201,7 +204,7 @@ def commande_titres(test: bool) -> None:
         for r in mk.itertuples():
             for a in annees:
                 n += 1
-                texte = telecharger_annee(r.ticker, requete_gdelt(r.mot_cle), a, fin_max)
+                texte = telecharger_annee(r.ticker, REQUETES_SPECIALES.get(r.ticker) or requete_gdelt(r.mot_cle), a, fin_max)
                 if texte is None:
                     manquants.append(f"{r.ticker} {a}")
                     print(f"[{n}/{total}] {r.ticker} {a} : pas de réponse (relancer plus tard)")
@@ -302,13 +305,14 @@ def main() -> None:
     sous = p.add_subparsers(dest="commande", required=True)
     a = sous.add_parser("titres")
     a.add_argument("--test", action="store_true")
+    a.add_argument("--inverse", action="store_true", help="partir de la fin de la liste (2e ordinateur)")
     b = sous.add_parser("scorer")
     b.add_argument("fichier")
     c = sous.add_parser("agreger")
     c.add_argument("--test", action="store_true")
     args = p.parse_args()
     if args.commande == "titres":
-        commande_titres(args.test)
+        commande_titres(args.test, args.inverse)
     elif args.commande == "scorer":
         commande_scorer(args.fichier)
     else:

@@ -20,6 +20,10 @@ data/raw/manuel/*
 !data/raw/gdelt_entreprises/
 data/raw/gdelt_entreprises/*
 !data/raw/gdelt_entreprises/*.csv
+# Réponses brutes des titres GDELT (FinBERT) : partagées pour répartir la collecte entre deux ordinateurs.
+!data/raw/gdelt_titres/
+data/raw/gdelt_titres/*
+!data/raw/gdelt_titres/*.csv
 # data/interim et data/final sont partagés (petites tables mensuelles).
 
 # --- Système et éditeurs ---
