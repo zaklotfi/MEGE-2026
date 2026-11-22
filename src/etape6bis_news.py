@@ -33,8 +33,8 @@ def requete_gdelt(mot_cle: str) -> str:
     car GDELT ignore la ponctuation des articles). Les autres noms restent tels quels (comme lors de leur collecte)."""
     if not re.search(r"[&'’\-]", mot_cle):
         return mot_cle
-    propre = re.sub(r"['’]s\b", "", mot_cle)                 # possessif : Dr Reddy's -> Dr Reddy
-    propre = " ".join(re.sub(r"[&'’\-]", " ", propre).split())
+    propre = re.sub(r"['’]", "", mot_cle)                     # Dr Reddy's -> Dr Reddys (forme testée par Abdellah)
+    propre = " ".join(re.sub(r"[&\-]", " ", propre).split())
     return f'"{propre}"'
 
 
