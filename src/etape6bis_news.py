@@ -27,6 +27,12 @@ URL = ("https://api.gdeltproject.org/api/v2/doc/doc?query={q}%20sourcelang:engli
        "&startdatetime={d:%Y%m%d}000000&enddatetime={f:%Y%m%d}235959")
 
 
+# Requêtes écrites à la main quand le mot-clé seul ne suffit pas. TotalEnergies s'appelait « Total » avant
+# mai 2021 : sans l'ancien nom, 0 article en 2017-2020 ; avec, 4 000 à 8 000 par an, et 2021-2026 presque
+# inchangé (vérifié le 22/11/2026).
+REQUETES_SPECIALES = {"TTE": '(TotalEnergies OR "Total SA" OR "French oil major Total")'}
+
+
 def requete_gdelt(mot_cle: str) -> str:
     """Mot-clé -> requête GDELT. Les noms avec ponctuation (& - ') bloquaient les requêtes : la ponctuation est
     retirée et le nom devient une expression exacte entre guillemets ("Johnson Johnson" trouve « Johnson & Johnson »,
@@ -111,7 +117,7 @@ def telecharger(mot_cle, mode, debut, fin, ticker):
         return lire_serie(fichier.read_text(encoding="utf-8"))
     for essai in range(1, ESSAIS + 1):  # GDELT refuse souvent (429) : on attend et on réessaie
         try:
-            r = requests.get(URL.format(q=requests.utils.quote(requete_gdelt(mot_cle)), mode=mode, d=debut, f=fin), timeout=180)
+            r = requests.get(URL.format(q=requests.utils.quote(REQUETES_SPECIALES.get(ticker) or requete_gdelt(mot_cle)), mode=mode, d=debut, f=fin), timeout=180)
             r.raise_for_status()
             serie = lire_serie(r.text)
             if serie.empty:
