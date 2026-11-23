@@ -204,7 +204,7 @@ REQUETES_TITRES = {"VALE": 'Vale (mining OR miner OR "iron ore" OR nickel OR Bra
 
 # Pour toutes les entreprises : « études de marché » automatiques qui citent 20 entreprises en vrac
 # (« Global Lighting Management System Market 2017 ... Siemens ») : elles ne disent rien de l'entreprise.
-EXCLURE_TOUS = r"\bglobal\b.*\bmarket\b|market (?:report|research|size|forecast|analysis|outlook|survey|professional|20\\d\\d)"
+EXCLURE_TOUS = r"\bglobal\b.*\bmarket\b|market (?:report|research|size|forecast|analysis|outlook|survey|professional|20\d\d)"
 
 
 def filtrer_pertinence(df: pd.DataFrame) -> pd.DataFrame:
