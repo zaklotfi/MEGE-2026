@@ -46,5 +46,4 @@ Un problème par ligne. Ne jamais corriger une valeur en silence : on la note ic
 | 2026-11-23 | Mohamed | nettoyage | 3 actifs-mois | rendement mensuel > ±50 % conservé | À confirmer contre les sources |
 | 2026-11-23 | Mohamed | 4 | AMX | saut du nombre d'actions x0.70 au 2018-04-30 non corrigé (pas un ratio entier) | À décider en équipe |
 | 2026-11-23 | Mohamed | 4 | ITUB | saut du nombre d'actions x1.47 au 2018-12-31 non corrigé (pas un ratio entier) | À décider en équipe |
-| 2026-11-23 | Mohamed | nettoyage | 3 actifs-mois | rendement mensuel > ±50 % conservé | À confirmer contre les sources |
 | 2026-11-23 | Zakaria | 4 | log_taille | Nombre d'actions Yahoo non corrigé des divisions d'actions (prix brut, lui, corrigé) : capitalisation sous-estimée avant chaque division (Apple x4 avant 2020, Amazon x20 avant 2022, HDFC Bank, Infosys, Novo Nordisk, Dr Reddy's, Embraer ; relevé aberrant de Toyota en 09/2021). Correction automatique : sauts arrondis à un ratio entier, contrôlés contre l'historique des divisions Yahoo (8 sur 8 confirmés). Apple 03/2020 : 280 -> 1 113 milliards $ | Fait (v1.1.1) |
