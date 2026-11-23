@@ -83,9 +83,14 @@ def nettoyer(df, verbose=True) -> pd.DataFrame:
         print(f"Colonnes retirées (> {SEUIL_VIDE:.0%} vides pour les deux types) : {retirees}")
     df = df.drop(columns=retirees)
 
-    for c in utiles:  # manque_* = vide ALORS QUE la colonne s'applique à ce type
+    # Début de chaque source (première date observée, tous actifs confondus) : GDELT commence en 2017 (2018 pour
+    # le ratio de volume, qui demande 12 mois d'historique). Un vide AVANT ce début ne dit rien sur l'actif :
+    # il dirait seulement « on est en 2016-2017 », une horloge que le modèle apprendrait à tort (vu le 23/11/2026 :
+    # manque_gdelt_volume_ratio_ent était la 2e variable de la forêt pour y_vol_haute). Pas de manque_* pour eux.
+    debut_source = {c: df.loc[df[c].notna(), "date"].min() for c in utiles}
+    for c in utiles:  # manque_* = vide ALORS QUE la colonne s'applique à ce type ET que la source existait déjà
         types_ok = [t for t in TYPES_MODELISES if c in appl[t]]
-        masque = df[c].isna() & df["type"].isin(types_ok)
+        masque = df[c].isna() & df["type"].isin(types_ok) & (df["date"] >= debut_source[c])
         if masque.any():
             df[f"manque_{c}"] = masque.astype(int)
 
@@ -156,9 +161,15 @@ class Winsorizer(BaseEstimator, TransformerMixin):
 
 
 def faire_pipeline(modele, num_cols, cat_cols=None) -> Pipeline:
-    """ColumnTransformer + modèle dans le même Pipeline : tout est appris sur le train."""
+    """ColumnTransformer + modèle dans le même Pipeline : tout est appris sur le train.
+
+    keep_empty_features=True : dans les premiers plis de la validation (train = 2016 seulement), les variables
+    GDELT sont entièrement vides (la source commence en 2017). Sans cette option, l'imputer les supprimait en
+    affichant « Skipping features without any observed values » des dizaines de fois. Avec, elles valent 0 après
+    imputation dans ces plis-là : une colonne constante, que les modèles ignorent. Résultats inchangés ailleurs.
+    """
     cat_cols = [] if cat_cols is None else cat_cols
-    num = Pipeline([("imputation", SimpleImputer(strategy="median")),
+    num = Pipeline([("imputation", SimpleImputer(strategy="median", keep_empty_features=True)),
                     ("winsor", Winsorizer()), ("echelle", StandardScaler())])
     cat = Pipeline([("imputation", SimpleImputer(strategy="constant", fill_value="inconnu")),
                     ("onehot", OneHotEncoder(handle_unknown="ignore"))])
