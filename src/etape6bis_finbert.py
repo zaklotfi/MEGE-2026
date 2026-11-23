@@ -290,13 +290,18 @@ def commande_titres(test: bool, inverse: bool = False) -> None:
 ATTENTE_TRIM = 60   # GDELT bloque plus longtemps si on réessaie vite : 60, 120, 180 s
 
 
+# Depuis octobre 2019, les titres viennent de BigQuery (src/etape6bis_bigquery.py : tous les articles, sans
+# blocage). L'API ne sert plus qu'avant : T1-T3 de 2017 à 2019 (243 requêtes) et T4 2017-2018 (fichiers annuels).
+FIN_API = pd.Timestamp("2019-09-30")
+
+
 def trimestres(annee: int, fin_max: pd.Timestamp) -> list[tuple[int, pd.Timestamp, pd.Timestamp]]:
-    """(q, début, fin) des trimestres 1 à 3 de l'année déjà terminés à fin_max."""
+    """(q, début, fin) des trimestres 1 à 3 de l'année déjà terminés à fin_max, jusqu'à FIN_API."""
     out = []
     for q in (1, 2, 3):
         d = pd.Timestamp(annee, 3 * q - 2, 1)
         f = d + pd.offsets.QuarterEnd(0)
-        if f <= fin_max:
+        if f <= min(fin_max, FIN_API):
             out.append((q, d, f))
     return out
 
@@ -345,17 +350,25 @@ def commande_titres_trimestre(part: str | None = None, inverse: bool = False) ->
                     morceaux.append(lire_articles(fichier.read_text(encoding="utf-8"), t))
                     recus.append({"trimestre": f, "ticker": t})
             fichier = dossier_titres() / f"{t}_{a}.csv"          # T4 = titres d'octobre-décembre du fichier annuel
-            if fichier.exists():
+            if fichier.exists() and a < FIN_API.year:             # T4 2019 et après : BigQuery
                 art = lire_articles(fichier.read_text(encoding="utf-8"), t)
                 morceaux.append(art[art["publie"].dt.month >= 10])
                 recus.append({"trimestre": min(pd.Timestamp(a, 12, 31), fin_max), "ticker": t})
-    tous = pd.concat(morceaux, ignore_index=True)
+    api = pd.concat(morceaux, ignore_index=True)
+    api = api[api["publie"] < FIN_API + pd.Timedelta(days=1)]    # après septembre 2019 : BigQuery
+    from src.etape6bis_bigquery import lire_bq
+    bq = lire_bq()
+    for t in bq["ticker"].unique():
+        recus += [{"trimestre": min(q, fin_max), "ticker": t}
+                  for q in pd.date_range(FIN_API + pd.Timedelta(days=1), fin_max + pd.offsets.QuarterEnd(0), freq="QE")]
+    print(f"Titres : API {len(api)} (2017 - septembre 2019) + BigQuery {len(bq)} (depuis octobre 2019)")
+    tous = pd.concat([api, bq.drop(columns="nb_total")], ignore_index=True)
     propres = nettoyer(tous[tous["date"] <= fin_max])
     propres["trimestre"] = (propres["date"] + pd.offsets.QuarterEnd(0)).clip(upper=fin_max)
     propres.to_parquet(dossier_titres() / "titres_propres_trim.parquet", index=False)
     pd.DataFrame(recus).to_parquet(dossier_titres() / "trimestres_telecharges.parquet", index=False)
-    attendus = len(mk) * sum(len(trimestres(a, fin_max)) + 1 for a in annees)
-    print(f"Sauvé : titres_propres_trim.parquet ({len(propres)} titres) ; trimestres reçus : {len(recus)} / {attendus}")
+    recus_api = sum((dossier_titres() / f"{t[0]}_{t[2]}T{t[3]}.csv").exists() for t in taches)
+    print(f"Sauvé : titres_propres_trim.parquet ({len(propres)} titres) ; trimestres API reçus : {recus_api} / {len(taches)}")
     print("Part des mois avec au moins un titre :",
           round(propres.groupby(["ticker", "date"]).size().size / (len(mk) * len(pd.period_range(DEBUT_GDELT, fin_max, freq="M"))), 2))
 
