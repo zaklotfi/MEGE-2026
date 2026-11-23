@@ -4,6 +4,7 @@
 VERSION TRIMESTRIELLE (décidée le 23/11/2026 : la version annuelle n'avait des titres qu'en octobre-décembre) :
        python -m src.etape6bis_finbert titres --trimestre --part 1/3   # Zakaria (2/3 Abdellah, 3/3 Mohamed)
      -> titres_propres_trim.parquet ; puis « scorer titres_propres_trim.parquet » ; puis « agreger --trimestre ».
+     Le score final est MENSUEL (titres du mois s'il en a au moins 20, sinon le dernier trimestre) : voir agreger_trimestre.
 
 Trois commandes, dans l'ordre :
 
@@ -406,27 +407,38 @@ def agreger(scores: pd.DataFrame, mois_telecharges: pd.DataFrame) -> pd.DataFram
     return t[["date", "ticker", "nb_titres", "finbert_score"]].sort_values(["date", "ticker"]).reset_index(drop=True)
 
 
+SEUIL_MOIS = 20   # titres au moins dans le mois pour lui donner son propre score (82 % des mois, vérifié le 23/11)
+
+
 def agreger_trimestre(scores: pd.DataFrame, recus: pd.DataFrame, fin_max: pd.Timestamp) -> pd.DataFrame:
     """
-    Score d'un trimestre = moyenne sur ses titres de (p_positive - p_negative), connu à la FIN du trimestre.
-    Chaque mois reçoit le score du dernier trimestre terminé (merge_asof backward, au plus 3 mois) : avril et mai
-    gardent le score du 1er trimestre, juin prend celui du 2e. nb_titres = titres de ce trimestre.
-    Trimestre reçu sans titre -> nb_titres 0, score vide ; trimestre non reçu -> vide.
+    Score MENSUEL calculé à partir des requêtes trimestrielles (aucune requête en plus) :
+    - chaque titre a sa date de publication : un mois qui a au moins SEUIL_MOIS titres reçoit la moyenne de
+      (p_positive - p_negative) sur SES titres (connue à la fin du mois) ;
+    - sinon, le mois garde le score du dernier trimestre terminé (moyenne sur ~200 titres, connue à la fin du
+      trimestre, merge_asof backward, au plus 3 mois).
+    nb_titres = titres publiés dans le mois. finbert_mensuel = 1 si le score vient du mois lui-même, 0 s'il vient
+    du trimestre. Trimestre reçu sans titre -> score vide ; mois sans trimestre connu -> pas de ligne (vide à l'assemblage).
     """
     s = scores.assign(diff=scores["p_positive"] - scores["p_negative"])
-    q = s.groupby(["trimestre", "ticker"]).agg(nb_titres=("titre", "size"), finbert_score=("diff", "mean")).reset_index()
-    q = recus.merge(q, on=["trimestre", "ticker"], how="left")
-    q["nb_titres"] = q["nb_titres"].fillna(0)
+    q = s.groupby(["trimestre", "ticker"]).agg(score_trim=("diff", "mean")).reset_index()
+    q = recus.merge(q, on=["trimestre", "ticker"], how="left").assign(connu=1)
+    m = s.groupby(["date", "ticker"]).agg(nb_titres=("titre", "size"), score_mois=("diff", "mean")).reset_index()
     mois = pd.date_range(DEBUT_GDELT, fin_max, freq="ME")
     grille = pd.MultiIndex.from_product([mois, sorted(recus["ticker"].unique())], names=["date", "ticker"]).to_frame(index=False)
     q = q.rename(columns={"trimestre": "date"}).sort_values("date")
-    q["date"] = q["date"].astype("datetime64[ns]")
-    grille["date"] = grille["date"].astype("datetime64[ns]")
+    for d in (q, grille, m):
+        d["date"] = d["date"].astype("datetime64[ns]")
     t = pd.merge_asof(grille.sort_values("date"), q, on="date", by="ticker", direction="backward",
                       tolerance=pd.Timedelta(days=92))
-    t = t.dropna(subset=["nb_titres"])          # mois sans trimestre connu : pas de ligne (vide à l'assemblage)
-    t["nb_titres"] = t["nb_titres"].astype(int)
-    return t[["date", "ticker", "nb_titres", "finbert_score"]].sort_values(["date", "ticker"]).reset_index(drop=True)
+    t = t.merge(m, on=["date", "ticker"], how="left")
+    t = t[t["connu"].notna() | t["nb_titres"].notna()].copy()
+    t["nb_titres"] = t["nb_titres"].fillna(0).astype(int)
+    propre = t["nb_titres"] >= SEUIL_MOIS
+    t["finbert_score"] = t["score_mois"].where(propre, t["score_trim"])
+    t["finbert_mensuel"] = propre.astype(int)
+    return (t[["date", "ticker", "nb_titres", "finbert_score", "finbert_mensuel"]]
+            .sort_values(["date", "ticker"]).reset_index(drop=True))
 
 
 def commande_agreger(test: bool, trimestre: bool = False) -> None:
@@ -440,7 +452,8 @@ def commande_agreger(test: bool, trimestre: bool = False) -> None:
         t = agreger_trimestre(scores, recus, dernier_mois_complet().normalize())
         sauver(t, Path(FINBERT), ["date", "ticker"])
         print(t.groupby("ticker")[["nb_titres", "finbert_score"]].mean().round(3).to_string())
-        print("Part des mois avec un score :", round(t["finbert_score"].notna().mean(), 2))
+        print("Part des mois avec un score :", round(t["finbert_score"].notna().mean(), 2),
+              "| dont score du mois lui-même :", round(t["finbert_mensuel"].mean(), 2))
         return
     from src.config import FINBERT
     from src.outils_b import sauver
