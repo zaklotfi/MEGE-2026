@@ -42,6 +42,7 @@ def telecharger_actions():
 
 
 SPLITS = RAW / "divisions_actions.parquet"  # date, ticker, ratio (ex. 4.0 = 1 action devient 4)
+PIC = 1.3           # relevé isolé aberrant : écart de plus de 30 % avec ses deux voisins
 SAUT = 1.4          # variation du nombre d'actions d'un relevé au suivant au-delà de laquelle on parle de saut
 TOLERANCE_RATIO = 0.15
 
@@ -64,37 +65,76 @@ def corriger_divisions(hist: pd.DataFrame, splits: pd.DataFrame | None = None) -
 
     Problème (trouvé le 23/11/2026) : le prix brut de Yahoo est corrigé des divisions d'actions, mais pas le nombre
     d'actions. Avant une division, la capitalisation était donc sous-estimée (Apple x4 avant 2020, Amazon x20 avant
-    2022, Toyota, Novo Nordisk, Dr Reddy's, HDFC Bank, Infosys).
+    2022, Itaú x1,5 avant 2018…).
     Correction, entreprise par entreprise :
-      1. un relevé isolé qui saute puis revient (Toyota, septembre 2021) est une erreur de Yahoo : retiré ;
-      2. à chaque saut restant (x1,4 ou plus, ou /1,4), le ratio est arrondi à l'entier le plus proche (x2, x4, x5,
-         x20…) et tous les relevés ANTÉRIEURS sont multipliés par ce ratio. Le ratio doit être à 15 % d'un entier,
-         sinon le saut est laissé tel quel et noté dans problemes.md.
-    Chaque correction est comparée à l'historique des divisions de Yahoo (SPLITS) et affichée.
+      1. un relevé isolé qui s'écarte de plus de 30 % de ses deux voisins dans le même sens est une erreur de Yahoo :
+         retiré (Toyota 09/2021, América Móvil 04/2018) ;
+      2. chaque division connue de Yahoo (SPLITS) : si le saut correspondant (même ratio à 15 % près, ou à 0,05 près
+         pour les petites divisions < x1,3 ; à moins de
+         150 jours) est visible dans les relevés, tous les relevés d'AVANT ce saut sont multipliés par le ratio ;
+         sinon (petites divisions noyées dans le bruit, ex. x1,1), ceux d'avant la date de la division ;
+      3. un grand saut restant (x1,4 ou /1,4) sans division connue : ratio arrondi à l'entier s'il en est à 15 %
+         près, sinon laissé tel quel et noté dans problemes.md.
     Pas de fuite : on ne fait que changer d'unité (comme le prix ajusté), aucune valeur future n'entre dans le passé.
     """
     morceaux = []
     for t, h in hist.sort_values("date").groupby("ticker"):
-        s = h.set_index("date")["nb_actions"].dropna()
+        s = h.set_index("date")["nb_actions"].dropna().astype(float)
         av, ap = s / s.shift(1), s / s.shift(-1)
-        pic = ((av > SAUT) & (ap > SAUT)) | ((av < 1 / SAUT) & (ap < 1 / SAUT))
+        pic = ((av > PIC) & (ap > PIC)) | ((av < 1 / PIC) & (ap < 1 / PIC))
         if pic.any():
             print(f"  {t} : relevé(s) aberrant(s) retiré(s) {[str(d.date()) for d in s.index[pic]]}")
         s = s[~pic]
+        # Faux palier : le nombre saute puis revient à son niveau en moins de 6 relevés (América Móvil 06-08/2020,
+        # +32 % sans aucune émission d'actions) : relevés du palier retirés (le relevé précédent est réutilisé).
+        ratio = (s / s.shift(1)).to_numpy()
+        i = 1
+        while i < len(s):
+            if ratio[i] > PIC or ratio[i] < 1 / PIC:
+                for j in range(i + 1, min(i + 7, len(s))):
+                    if abs(ratio[i] * ratio[j] - 1) <= TOLERANCE_RATIO / 3:
+                        print(f"  {t} : faux palier retiré ({s.index[i].date()} -> {s.index[j - 1].date()}, x{ratio[i]:.2f})")
+                        s = s.drop(s.index[i:j])
+                        ratio = (s / s.shift(1)).to_numpy()
+                        break
+            i += 1
+
+        if splits is not None:
+            sp = splits[(splits["ticker"] == t) & (splits["date"] > s.index.min())
+                        & (splits["date"] <= s.index.max() + pd.Timedelta(days=150))].sort_values("date")
+            for ds, r in zip(sp["date"].dt.normalize(), sp["ratio"]):
+                ratio = s / s.shift(1)
+                fenetre = ratio[(ratio.index - ds).to_series(index=ratio.index).abs() <= pd.Timedelta(days=150)]
+                if r >= PIC:
+                    cand = fenetre[(fenetre / r - 1).abs() <= TOLERANCE_RATIO]
+                else:  # petite division (x1,1…) : le saut doit être visible et précis, sinon ce n'en est pas une
+                    cand = fenetre[(fenetre - r).abs() <= 0.05]
+                    if not len(cand):  # ex. Itaú x1,213 en 2021 = scission de XP Inc., pas de nouvelles actions
+                        print(f"  {t} : « division » x{r:g} du {ds.date()} ignorée (nombre d'actions inchangé : "
+                              f"probablement une scission, pas une division)")
+                        continue
+                if len(cand):
+                    d = min(cand.index, key=lambda x: abs(x - ds))
+                    comment = f"saut visible au {d.date()}"
+                else:
+                    apres = s.index[s.index >= ds]
+                    if not len(apres):
+                        continue
+                    d = apres[0]
+                    comment = "saut noyé dans le bruit : appliqué à la date de la division"
+                s.loc[s.index < d] *= r
+                print(f"  {t} : division x{r:g} du {ds.date()} ({comment})")
+
         ratio = s / s.shift(1)
         for d, r in ratio[(ratio > SAUT) | (ratio < 1 / SAUT)].items():
-            n = round(r) if r > 1 else 1 / round(1 / r)
             entier = r if r > 1 else 1 / r
             if abs(entier / round(entier) - 1) > TOLERANCE_RATIO:
-                noter_probleme(4, t, f"saut du nombre d'actions x{r:.2f} au {d.date()} non corrigé (pas un ratio entier)")
+                noter_probleme(4, t, f"saut du nombre d'actions x{r:.2f} au {d.date()} non corrigé (ni division connue, ni ratio entier)")
+                print(f"  {t} : saut x{r:.2f} au {d.date()} NON corrigé")
                 continue
-            connu = ""
-            if splits is not None:
-                sp = splits[(splits["ticker"] == t) & ((splits["date"] - d).abs() <= pd.Timedelta(days=150))]
-                connu = f" (division Yahoo : {', '.join(f'{x:g} le {y.date()}' for x, y in zip(sp['ratio'], sp['date']))})" \
-                    if len(sp) else " (aucune division Yahoo à moins de 150 jours)"
+            n = round(r) if r > 1 else 1 / round(1 / r)
             s.loc[s.index < d] *= n
-            print(f"  {t} : x{n:g} appliqué avant le {d.date()}{connu}")
+            print(f"  {t} : x{n:g} appliqué avant le {d.date()} (aucune division Yahoo correspondante)")
         morceaux.append(s.rename("nb_actions").reset_index().assign(ticker=t))
     return pd.concat(morceaux, ignore_index=True)
 

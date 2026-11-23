@@ -15,6 +15,9 @@ def noter_probleme(etape, actif, probleme, decision="À décider en équipe"):
     nettoyer = lambda t: str(t).replace("|", "/").replace("\n", " ")
     ligne = f"| {pd.Timestamp.today():%Y-%m-%d} | Mohamed | {etape} | {nettoyer(actif)} | {nettoyer(probleme)} | {nettoyer(decision)} |\n"
     existant = PROBLEMES.read_text(encoding="utf-8") if PROBLEMES.exists() else ""
+    # Même problème déjà noté (quelle que soit la date) : on ne le réécrit pas à chaque relance d'un script/notebook
+    if f"| {etape} | {nettoyer(actif)} | {nettoyer(probleme)} |" in existant:
+        return
     with open(PROBLEMES, "a", encoding="utf-8") as f:
         if existant and not existant.endswith("\n"):
             f.write("\n")
