@@ -132,8 +132,8 @@ Ces colonnes arrivent par `merge_asof` sur `pays`. Elles sont vides pour les ent
 | `gdelt_volume_ratio_ent` | Mohamed (A) | sans unité | Nombre d'articles du mois / moyenne des 12 mois précédents |
 | `trends` | Mohamed (A) | 0 à 100 | Indice Google Trends du mot-clé de l'entreprise |
 | `trends_var_3m` | Mohamed (A) | décimal | Variation de `trends` sur 3 mois |
-| `nb_titres` | Abdellah (B) | nombre | Nombre de titres analysés dans le mois (250 max) |
-| `finbert_score` | Abdellah (B) | −1 à 1 | Moyenne de (probabilité positive − probabilité négative) FinBERT |
+| `nb_titres` | Abdellah (B) | nombre | Nombre de titres du dernier trimestre terminé (250 max par requête trimestrielle) |
+| `finbert_score` | Abdellah (B) | −1 à 1 | Moyenne de (probabilité positive − probabilité négative) FinBERT sur les titres du dernier trimestre terminé (connu à la fin du trimestre, gardé au plus 3 mois) |
 
 ## 6 ter. Compléments · Zakaria (C)
 

@@ -1,6 +1,10 @@
 """
 Étape 6 bis · Titres de presse et sentiment FinBERT par entreprise (rôle B, Abdellah)
 
+VERSION TRIMESTRIELLE (décidée le 23/11/2026 : la version annuelle n'avait des titres qu'en octobre-décembre) :
+       python -m src.etape6bis_finbert titres --trimestre --part 1/3   # Zakaria (2/3 Abdellah, 3/3 Mohamed)
+     -> titres_propres_trim.parquet ; puis « scorer titres_propres_trim.parquet » ; puis « agreger --trimestre ».
+
 Trois commandes, dans l'ordre :
 
   1) Récupérer les titres (sur ton PC) :
@@ -122,15 +126,23 @@ def telecharger_annee(ticker: str, mot_cle: str, annee: int, fin_max: pd.Timesta
     """Réponse brute (CSV URL, MobileURL, Date, Title) d'une entreprise sur une année.
     Sauvée dans data/raw/gdelt_titres/<TICKER>_<AAAA>.csv ; jamais redemandée si le fichier existe.
     Renvoie None si GDELT n'a pas répondu après tous les essais (on passera à la relance suivante)."""
+    d, f = periode_annee(annee, fin_max)
+    return telecharger_periode(ticker, mot_cle, d, f, f"{ticker}_{annee}")
+
+
+def telecharger_periode(ticker: str, mot_cle: str, d: pd.Timestamp, f: pd.Timestamp, nom: str,
+                        attente: int = 30) -> str | None:
+    """Comme telecharger_annee, pour n'importe quelle période (fichier data/raw/gdelt_titres/<nom>.csv).
+    attente : secondes avant le 1er réessai (puis x2, x3) ; plus long = moins de risque de prolonger un blocage."""
     import time
 
     import requests
 
     global _echecs_suite
-    fichier = dossier_titres() / f"{ticker}_{annee}.csv"
+    annee = nom.split("_", 1)[1]
+    fichier = dossier_titres() / f"{nom}.csv"
     if fichier.exists():
         return fichier.read_text(encoding="utf-8")
-    d, f = periode_annee(annee, fin_max)
     url = URL_TITRES.format(q=requests.utils.quote(mot_cle), d=d, f=f)
     for essai in range(1, ESSAIS + 1):
         try:
@@ -145,8 +157,8 @@ def telecharger_annee(ticker: str, mot_cle: str, annee: int, fin_max: pd.Timesta
             return texte
         except Exception as e:  # noqa: BLE001  (429, délai dépassé, réponse bizarre)
             if essai < ESSAIS:
-                print(f"    {ticker} {annee} : {type(e).__name__}, nouvel essai dans {30 * essai} s")
-                time.sleep(30 * essai)
+                print(f"    {ticker} {annee} : {type(e).__name__}, nouvel essai dans {attente * essai} s")
+                time.sleep(attente * essai)
                 continue
             _echecs_suite += 1
             with open(dossier_titres() / "echecs.log", "a", encoding="utf-8") as j:
@@ -173,11 +185,41 @@ def lire_articles(texte: str, ticker: str) -> pd.DataFrame:
     return df[["date", "ticker", "titre", "publie", "url"]]
 
 
+# Noms ambigus (vérifié le 23/11/2026 sur les 270 réponses) :
+# - « Vale » est aussi un mot courant (vallée), un club (Port Vale), des lieux et des personnes : 70 % des titres
+#   VALE ne parlaient pas de l'entreprise. On ne garde que ceux qui ont un indice minier / boursier.
+# - Amazon (forêt) et Apple (fruit) : moins de 2 % des titres, retirés par quelques mots exclus.
+GARDER_SI = {"VALE": r"(?:iron|\bore\b|mining|miner|brazil|brumadinho|mariana|nickel|samarco|sudbury|copper|tailings"
+                     r"|\bdam\b|vale\s*s\s*\.?\s*a\b|NYSE\s*:\s*VALE|\(\s*VALE\s*\)|VALE3|vale base metals|vale canada"
+                     r"|vale indonesia|PT vale|vale'?s? (?:share|stock|profit|output|production|earnings|ceo|chief))"}
+EXCLURE_SI = {"AMZN": r"rainforest|deforest|amazon river|amazon basin|amazonia|indigenous",
+              "AAPL": r"apple pie|\bapples\b|orchard|cider|big apple"}
+
+
+# Requêtes de titres écrites à la main : avec « Vale » seul, 70 % des 250 titres annuels étaient hors sujet
+# (seulement 32 mois sur 118 avec un titre sur l'entreprise). Les anciennes réponses sont dans ancien_vale/.
+REQUETES_TITRES = {"VALE": '(Vale (mining OR miner OR "iron ore" OR nickel OR Brazil))'}
+
+
+def filtrer_pertinence(df: pd.DataFrame) -> pd.DataFrame:
+    """Retire les titres qui ne parlent pas de l'entreprise (noms ambigus, voir GARDER_SI / EXCLURE_SI)."""
+    garder = pd.Series(True, index=df.index)
+    for t, motif in GARDER_SI.items():
+        m = df["ticker"] == t
+        garder &= ~m | df["titre"].str.contains(motif, case=False, regex=True)
+    for t, motif in EXCLURE_SI.items():
+        m = df["ticker"] == t
+        garder &= ~(m & df["titre"].str.contains(motif, case=False, regex=True))
+    retires = (~garder).groupby(df["ticker"]).sum()
+    print(f"Pertinence : {int((~garder).sum())} titres hors sujet retirés {retires[retires > 0].to_dict()}")
+    return df[garder]
+
+
 def nettoyer(df: pd.DataFrame) -> pd.DataFrame:
-    """Titres non vides, sans doublons (même titre, même entreprise, même mois)."""
+    """Titres non vides, sur l'entreprise, sans doublons (même titre, même entreprise, même mois)."""
     avant = len(df)
     df["titre"] = df["titre"].fillna("").str.strip()
-    df = df[df["titre"].str.len() >= 15].copy()
+    df = filtrer_pertinence(df[df["titre"].str.len() >= 15].copy())
     df["cle"] = df["titre"].map(normaliser)
     df = df.drop_duplicates(["ticker", "date", "cle"]).drop(columns="cle")
     print(f"Nettoyage : {avant} titres bruts -> {len(df)} gardés")
@@ -204,7 +246,8 @@ def commande_titres(test: bool, inverse: bool = False) -> None:
         for r in mk.itertuples():
             for a in annees:
                 n += 1
-                texte = telecharger_annee(r.ticker, REQUETES_SPECIALES.get(r.ticker) or requete_gdelt(r.mot_cle), a, fin_max)
+                texte = telecharger_annee(r.ticker, REQUETES_TITRES.get(r.ticker) or REQUETES_SPECIALES.get(r.ticker)
+                                         or requete_gdelt(r.mot_cle), a, fin_max)
                 if texte is None:
                     manquants.append(f"{r.ticker} {a}")
                     print(f"[{n}/{total}] {r.ticker} {a} : pas de réponse (relancer plus tard)")
@@ -235,6 +278,84 @@ def commande_titres(test: bool, inverse: bool = False) -> None:
     print(propres.groupby(["ticker", "date"]).size().groupby("ticker").agg(["median", "min", "max"]).to_string())
     print("\nExemples (vérifier qu'ils parlent bien de l'entreprise) :")
     print(propres.groupby("ticker").head(3)[["ticker", "date", "titre"]].to_string(index=False))
+
+
+# ======================================================== 1 bis) titres par trimestre
+# Problème (vu par Abdellah le 23/11/2026) : une requête par an plafonnée à 250 titres, et GDELT les prend presque
+# tous en fin d'année -> titres seulement d'octobre à décembre (71 % des mois vides). Solution : une requête par
+# trimestre. Le 4e trimestre est déjà dans les fichiers annuels (leurs titres sont en octobre-décembre) : on ne
+# demande que T1, T2, T3 (environ 810 requêtes). Fichiers : <TICKER>_<AAAA>T<q>.csv.
+ATTENTE_TRIM = 60   # GDELT bloque plus longtemps si on réessaie vite : 60, 120, 180 s
+
+
+def trimestres(annee: int, fin_max: pd.Timestamp) -> list[tuple[int, pd.Timestamp, pd.Timestamp]]:
+    """(q, début, fin) des trimestres 1 à 3 de l'année déjà terminés à fin_max."""
+    out = []
+    for q in (1, 2, 3):
+        d = pd.Timestamp(annee, 3 * q - 2, 1)
+        f = d + pd.offsets.QuarterEnd(0)
+        if f <= fin_max:
+            out.append((q, d, f))
+    return out
+
+
+def ma_part(tickers: list[str], part: str | None) -> set[str]:
+    """--part 2/3 : 2e tiers des entreprises (une sur trois, pour équilibrer). Sans --part : toutes."""
+    if not part:
+        return set(tickers)
+    k, n = (int(x) for x in part.split("/"))
+    return {t for i, t in enumerate(tickers) if i % n == k - 1}
+
+
+def commande_titres_trimestre(part: str | None = None, inverse: bool = False) -> None:
+    """Télécharge les trimestres de SA part (les autres arrivent par GitHub), puis construit, avec tout ce qui est
+    là : titres_propres_trim.parquet (titres datés du mois, + colonne trimestre) et trimestres_telecharges.parquet."""
+    from src.outils import lire_mots_cles
+    from src.outils_b import dernier_mois_complet
+    from src.etape6bis_news import REQUETES_SPECIALES, requete_gdelt
+    fin_max = dernier_mois_complet().normalize()
+    mk = lire_mots_cles()
+    miens = ma_part(list(mk["ticker"]), part)
+    annees = list(range(int(DEBUT_GDELT[:4]), fin_max.year + 1))
+    taches = [(r.ticker, r.mot_cle, a, q, d, f) for r in mk.itertuples() for a in annees
+              for q, d, f in trimestres(a, fin_max)]
+    a_faire = [t for t in taches if t[0] in miens and not (dossier_titres() / f"{t[0]}_{t[2]}T{t[3]}.csv").exists()]
+    if inverse:
+        a_faire = a_faire[::-1]
+    print(f"{len(taches)} trimestres T1-T3 en tout ; ma part ({part or 'tout'}) : {len(a_faire)} à demander")
+    try:
+        for n, (t, mot, a, q, d, f) in enumerate(a_faire, 1):
+            requete = REQUETES_TITRES.get(t) or REQUETES_SPECIALES.get(t) or requete_gdelt(mot)
+            texte = telecharger_periode(t, requete, d, f, f"{t}_{a}T{q}", attente=ATTENTE_TRIM)
+            print(f"[{n}/{len(a_faire)}] {t} {a}T{q} : "
+                  + ("pas de réponse (relancer plus tard)" if texte is None else f"{len(lire_articles(texte, t))} articles"))
+    except GdeltBloque as e:
+        print(f"\nGdeltBloque : {e}\nAttends 30 minutes et relance la même commande : rien n'est perdu.")
+        raise SystemExit(2)
+
+    # Construction avec tout ce qui est reçu (les deux ou trois ordinateurs)
+    morceaux, recus = [], []
+    for t in mk["ticker"]:
+        for a in annees:
+            for q, d, f in trimestres(a, fin_max):
+                fichier = dossier_titres() / f"{t}_{a}T{q}.csv"
+                if fichier.exists():
+                    morceaux.append(lire_articles(fichier.read_text(encoding="utf-8"), t))
+                    recus.append({"trimestre": f, "ticker": t})
+            fichier = dossier_titres() / f"{t}_{a}.csv"          # T4 = titres d'octobre-décembre du fichier annuel
+            if fichier.exists():
+                art = lire_articles(fichier.read_text(encoding="utf-8"), t)
+                morceaux.append(art[art["publie"].dt.month >= 10])
+                recus.append({"trimestre": min(pd.Timestamp(a, 12, 31), fin_max), "ticker": t})
+    tous = pd.concat(morceaux, ignore_index=True)
+    propres = nettoyer(tous[tous["date"] <= fin_max])
+    propres["trimestre"] = (propres["date"] + pd.offsets.QuarterEnd(0)).clip(upper=fin_max)
+    propres.to_parquet(dossier_titres() / "titres_propres_trim.parquet", index=False)
+    pd.DataFrame(recus).to_parquet(dossier_titres() / "trimestres_telecharges.parquet", index=False)
+    attendus = len(mk) * sum(len(trimestres(a, fin_max)) + 1 for a in annees)
+    print(f"Sauvé : titres_propres_trim.parquet ({len(propres)} titres) ; trimestres reçus : {len(recus)} / {attendus}")
+    print("Part des mois avec au moins un titre :",
+          round(propres.groupby(["ticker", "date"]).size().size / (len(mk) * len(pd.period_range(DEBUT_GDELT, fin_max, freq="M"))), 2))
 
 
 def entreprises_du_projet() -> list[str]:
@@ -284,7 +405,42 @@ def agreger(scores: pd.DataFrame, mois_telecharges: pd.DataFrame) -> pd.DataFram
     return t[["date", "ticker", "nb_titres", "finbert_score"]].sort_values(["date", "ticker"]).reset_index(drop=True)
 
 
-def commande_agreger(test: bool) -> None:
+def agreger_trimestre(scores: pd.DataFrame, recus: pd.DataFrame, fin_max: pd.Timestamp) -> pd.DataFrame:
+    """
+    Score d'un trimestre = moyenne sur ses titres de (p_positive - p_negative), connu à la FIN du trimestre.
+    Chaque mois reçoit le score du dernier trimestre terminé (merge_asof backward, au plus 3 mois) : avril et mai
+    gardent le score du 1er trimestre, juin prend celui du 2e. nb_titres = titres de ce trimestre.
+    Trimestre reçu sans titre -> nb_titres 0, score vide ; trimestre non reçu -> vide.
+    """
+    s = scores.assign(diff=scores["p_positive"] - scores["p_negative"])
+    q = s.groupby(["trimestre", "ticker"]).agg(nb_titres=("titre", "size"), finbert_score=("diff", "mean")).reset_index()
+    q = recus.merge(q, on=["trimestre", "ticker"], how="left")
+    q["nb_titres"] = q["nb_titres"].fillna(0)
+    mois = pd.date_range(DEBUT_GDELT, fin_max, freq="ME")
+    grille = pd.MultiIndex.from_product([mois, sorted(recus["ticker"].unique())], names=["date", "ticker"]).to_frame(index=False)
+    q = q.rename(columns={"trimestre": "date"}).sort_values("date")
+    q["date"] = q["date"].astype("datetime64[ns]")
+    grille["date"] = grille["date"].astype("datetime64[ns]")
+    t = pd.merge_asof(grille.sort_values("date"), q, on="date", by="ticker", direction="backward",
+                      tolerance=pd.Timedelta(days=92))
+    t = t.dropna(subset=["nb_titres"])          # mois sans trimestre connu : pas de ligne (vide à l'assemblage)
+    t["nb_titres"] = t["nb_titres"].astype(int)
+    return t[["date", "ticker", "nb_titres", "finbert_score"]].sort_values(["date", "ticker"]).reset_index(drop=True)
+
+
+def commande_agreger(test: bool, trimestre: bool = False) -> None:
+    if trimestre:
+        from src.config import FINBERT
+        from src.outils_b import dernier_mois_complet, sauver
+        scores = pd.read_parquet(dossier_titres() / "titres_scores_trim.parquet")
+        recus = pd.read_parquet(dossier_titres() / "trimestres_telecharges.parquet")
+        for d, c in ((scores, "trimestre"), (recus, "trimestre")):
+            d[c] = pd.to_datetime(d[c])
+        t = agreger_trimestre(scores, recus, dernier_mois_complet().normalize())
+        sauver(t, Path(FINBERT), ["date", "ticker"])
+        print(t.groupby("ticker")[["nb_titres", "finbert_score"]].mean().round(3).to_string())
+        print("Part des mois avec un score :", round(t["finbert_score"].notna().mean(), 2))
+        return
     from src.config import FINBERT
     from src.outils_b import sauver
     suffixe = "_test" if test else ""
@@ -306,17 +462,23 @@ def main() -> None:
     a = sous.add_parser("titres")
     a.add_argument("--test", action="store_true")
     a.add_argument("--inverse", action="store_true", help="partir de la fin de la liste (2e ordinateur)")
+    a.add_argument("--trimestre", action="store_true", help="une requête par trimestre (T1-T3 ; T4 = fichier annuel)")
+    a.add_argument("--part", help="avec --trimestre : 1/3, 2/3 ou 3/3 (une part des entreprises par ordinateur)")
     b = sous.add_parser("scorer")
     b.add_argument("fichier")
     c = sous.add_parser("agreger")
     c.add_argument("--test", action="store_true")
+    c.add_argument("--trimestre", action="store_true")
     args = p.parse_args()
     if args.commande == "titres":
-        commande_titres(args.test, args.inverse)
+        if args.trimestre:
+            commande_titres_trimestre(args.part, args.inverse)
+        else:
+            commande_titres(args.test, args.inverse)
     elif args.commande == "scorer":
         commande_scorer(args.fichier)
     else:
-        commande_agreger(args.test)
+        commande_agreger(args.test, args.trimestre)
 
 
 if __name__ == "__main__":
