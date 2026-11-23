@@ -221,6 +221,7 @@ def nettoyer(df: pd.DataFrame) -> pd.DataFrame:
     df["titre"] = df["titre"].fillna("").str.strip()
     df = filtrer_pertinence(df[df["titre"].str.len() >= 15].copy())
     df["cle"] = df["titre"].map(normaliser)
+    df = df.drop_duplicates(["ticker", "url"])  # même article renvoyé par deux requêtes (ex. 1er jour du trimestre suivant)
     df = df.drop_duplicates(["ticker", "date", "cle"]).drop(columns="cle")
     print(f"Nettoyage : {avant} titres bruts -> {len(df)} gardés")
     return df.sort_values(["ticker", "publie"]).reset_index(drop=True)
