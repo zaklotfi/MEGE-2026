@@ -198,7 +198,7 @@ EXCLURE_SI = {"AMZN": r"rainforest|deforest|amazon river|amazon basin|amazonia|i
 
 # Requêtes de titres écrites à la main : avec « Vale » seul, 70 % des 250 titres annuels étaient hors sujet
 # (seulement 32 mois sur 118 avec un titre sur l'entreprise). Les anciennes réponses sont dans ancien_vale/.
-REQUETES_TITRES = {"VALE": '(Vale (mining OR miner OR "iron ore" OR nickel OR Brazil))'}
+REQUETES_TITRES = {"VALE": 'Vale (mining OR miner OR "iron ore" OR nickel OR Brazil)'}  # GDELT : parenthèses seulement autour des OR
 
 
 def filtrer_pertinence(df: pd.DataFrame) -> pd.DataFrame:
