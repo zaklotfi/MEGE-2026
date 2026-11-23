@@ -190,7 +190,7 @@ def lire_articles(texte: str, ticker: str) -> pd.DataFrame:
 # - « Vale » est aussi un mot courant (vallée), un club (Port Vale), des lieux et des personnes : 70 % des titres
 #   VALE ne parlaient pas de l'entreprise. On ne garde que ceux qui ont un indice minier / boursier.
 # - Amazon (forêt) et Apple (fruit) : moins de 2 % des titres, retirés par quelques mots exclus.
-GARDER_SI = {"VALE": r"(?:iron|\bore\b|mining|miner|brazil|brumadinho|mariana|nickel|samarco|sudbury|copper|tailings"
+GARDER_SI = {"VALE": r"(?:iron ore|\bore\b|mining|miner|brazil|brumadinho|mariana|nickel|samarco|sudbury|copper|tailings"
                      r"|\bdam\b|vale\s*s\s*\.?\s*a\b|NYSE\s*:\s*VALE|\(\s*VALE\s*\)|VALE3|vale base metals|vale canada"
                      r"|vale indonesia|PT vale|vale'?s? (?:share|stock|profit|output|production|earnings|ceo|chief))"}
 EXCLURE_SI = {"AMZN": r"rainforest|deforest|amazon river|amazon basin|amazonia|indigenous",
@@ -202,9 +202,14 @@ EXCLURE_SI = {"AMZN": r"rainforest|deforest|amazon river|amazon basin|amazonia|i
 REQUETES_TITRES = {"VALE": 'Vale (mining OR miner OR "iron ore" OR nickel OR Brazil)'}  # GDELT : parenthèses seulement autour des OR
 
 
+# Pour toutes les entreprises : « études de marché » automatiques qui citent 20 entreprises en vrac
+# (« Global Lighting Management System Market 2017 ... Siemens ») : elles ne disent rien de l'entreprise.
+EXCLURE_TOUS = r"\bglobal\b.*\bmarket\b|market (?:report|research|size|forecast|analysis|outlook|survey|professional|20\\d\\d)"
+
+
 def filtrer_pertinence(df: pd.DataFrame) -> pd.DataFrame:
     """Retire les titres qui ne parlent pas de l'entreprise (noms ambigus, voir GARDER_SI / EXCLURE_SI)."""
-    garder = pd.Series(True, index=df.index)
+    garder = ~df["titre"].str.contains(EXCLURE_TOUS, case=False, regex=True)
     for t, motif in GARDER_SI.items():
         m = df["ticker"] == t
         garder &= ~m | df["titre"].str.contains(motif, case=False, regex=True)
@@ -290,9 +295,9 @@ def commande_titres(test: bool, inverse: bool = False) -> None:
 ATTENTE_TRIM = 60   # GDELT bloque plus longtemps si on réessaie vite : 60, 120, 180 s
 
 
-# Depuis octobre 2019, les titres viennent de BigQuery (src/etape6bis_bigquery.py : tous les articles, sans
-# blocage). L'API ne sert plus qu'avant : T1-T3 de 2017 à 2019 (243 requêtes) et T4 2017-2018 (fichiers annuels).
-FIN_API = pd.Timestamp("2019-09-30")
+# Depuis le 23/11/2026, tous les titres viennent de BigQuery (src/etape6bis_bigquery.py) : vrais titres depuis
+# octobre 2019, titres tirés de l'URL de 2017 à septembre 2019. L'API n'est plus utilisée (code gardé pour mémoire).
+FIN_API = pd.Timestamp("2016-12-31")   # BigQuery couvre tout depuis 2017 : plus aucune requête API
 
 
 def trimestres(annee: int, fin_max: pd.Timestamp) -> list[tuple[int, pd.Timestamp, pd.Timestamp]]:
@@ -354,14 +359,16 @@ def commande_titres_trimestre(part: str | None = None, inverse: bool = False) ->
                 art = lire_articles(fichier.read_text(encoding="utf-8"), t)
                 morceaux.append(art[art["publie"].dt.month >= 10])
                 recus.append({"trimestre": min(pd.Timestamp(a, 12, 31), fin_max), "ticker": t})
-    api = pd.concat(morceaux, ignore_index=True)
-    api = api[api["publie"] < FIN_API + pd.Timedelta(days=1)]    # après septembre 2019 : BigQuery
     from src.etape6bis_bigquery import lire_bq
     bq = lire_bq()
+    debut_bq = bq["publie"].min().normalize() if len(bq) else FIN_API + pd.Timedelta(days=1)
+    api = pd.concat(morceaux, ignore_index=True) if morceaux else bq.iloc[:0].drop(columns="nb_total")
+    api = api[api["publie"] < min(debut_bq, FIN_API + pd.Timedelta(days=1))]   # BigQuery prioritaire quand il existe
+    recus = [r for r in recus if r["trimestre"] < debut_bq]
     for t in bq["ticker"].unique():
         recus += [{"trimestre": min(q, fin_max), "ticker": t}
-                  for q in pd.date_range(FIN_API + pd.Timedelta(days=1), fin_max + pd.offsets.QuarterEnd(0), freq="QE")]
-    print(f"Titres : API {len(api)} (2017 - septembre 2019) + BigQuery {len(bq)} (depuis octobre 2019)")
+                  for q in pd.date_range(debut_bq, fin_max + pd.offsets.QuarterEnd(0), freq="QE")]
+    print(f"Titres : API {len(api)} (avant {debut_bq:%Y-%m}) + BigQuery {len(bq)} (depuis {debut_bq:%Y-%m})")
     tous = pd.concat([api, bq.drop(columns="nb_total")], ignore_index=True)
     propres = nettoyer(tous[tous["date"] <= fin_max])
     propres["trimestre"] = (propres["date"] + pd.offsets.QuarterEnd(0)).clip(upper=fin_max)

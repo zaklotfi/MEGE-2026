@@ -7,6 +7,12 @@ septembre 2019 (vérifié le 23/11/2026 : 0 titre le 15/09/2019, 100 % le 15/10/
 
     python -m src.etape6bis_bigquery estimer      # test à blanc : Go lus par année (gratuit, rien n'est lancé)
     python -m src.etape6bis_bigquery telecharger  # -> data/raw/gdelt_titres/bq_<AAAA>.csv (un fichier par an)
+    python -m src.etape6bis_bigquery avant2019    # -> bq_url_<AAAA>.csv : 2017 à septembre 2019, titre tiré de l'URL
+
+Avant octobre 2019 (pas de <PAGE_TITLE>) : le titre est lu dans l'adresse de l'article, qui le contient presque
+toujours (« .../apple-widens-global-patent-war-files-lawsuit-against-qualcomm » ; 99 % des URL testées le 23/11/2026).
+FinBERT (ProsusAI/finbert, basé sur bert-base-uncased) met de toute façon tout en minuscules : perdre la casse et la
+ponctuation change peu. Le nom de l'entreprise est cherché dans l'URL (MOTIFS_URL).
 
 Connexion : compte Google de Zakaria, projet BigQuery « mege-2026 » (mode gratuit, 1 To lu par mois).
 Une fenêtre Google s'ouvre la première fois ; le jeton reste sur l'ordinateur (jamais dans le dépôt).
@@ -64,6 +70,74 @@ MOTIFS = {
     "ABEV": r"\bAmbev\b|\bAmBev\b",
     "EMBJ": r"\bEmbraer\b",
 }
+
+
+# Nom de l'entreprise dans l'URL (en minuscules, mots séparés par - / _ ou .)
+B = r"[/_.-]"
+MOTIFS_URL = {
+    "AAPL": rf"{B}apple{B}", "MSFT": rf"{B}microsoft{B}", "ASML": rf"{B}asml{B}", "AMZN": rf"{B}amazon{B}",
+    "LVMUY": rf"{B}lvmh{B}", "JPM": rf"{B}(?:jpmorgan|jp{B}morgan){B}", "HSBC": rf"{B}hsbc{B}",
+    "XOM": rf"{B}exxon(?:mobil)?{B}", "TTE": rf"{B}(?:totalenergies|total{B}sa|total{B}s{B}a){B}",
+    "JNJ": rf"{B}johnson{B}(?:and{B})?johnson{B}", "NVO": rf"{B}novo{B}nordisk{B}", "NSRGY": rf"{B}nestle{B}",
+    "KO": rf"{B}coca{B}cola{B}", "TM": rf"{B}toyota{B}", "SIEGY": rf"{B}siemens{B}",
+    "TSM": rf"{B}(?:tsmc|taiwan{B}semiconductor){B}", "INFY": rf"{B}infosys{B}", "BABA": rf"{B}alibaba{B}",
+    "MELI": rf"{B}(?:mercadolibre|mercado{B}libre){B}", "HDB": rf"{B}hdfc{B}bank{B}",
+    "ITUB": rf"{B}itau{B}", "PBR": rf"{B}petrobras{B}",
+    "VALE": rf"{B}vale{B}.*(?:mining|miner|iron|{B}ore{B}|nickel|brazil|copper|{B}dam{B}|tailings|shares|stock|profit)"
+            rf"|(?:mining|miner|iron|{B}ore{B}|nickel|brazil|copper|{B}dam{B}|tailings).*{B}vale{B}",
+    "RDY": rf"{B}dr{B}reddy", "AMX": rf"{B}america{B}movil{B}", "ABEV": rf"{B}ambev{B}", "EMBJ": rf"{B}embraer{B}",
+}
+
+
+def requete_url(debut: str, fin: str) -> str:
+    regles = ",\n    ".join(f"STRUCT('{t}' AS ticker, r'{m}' AS motif)" for t, m in MOTIFS_URL.items())
+    return f"""
+WITH regles AS (SELECT * FROM UNNEST([
+    {regles}])),
+art AS (
+  SELECT DATE, DocumentIdentifier AS url, LOWER(DocumentIdentifier) AS u
+  FROM `gdelt-bq.gdeltv2.gkg_partitioned`
+  WHERE _PARTITIONTIME >= TIMESTAMP('{debut}') AND _PARTITIONTIME < TIMESTAMP('{fin}')
+    AND TranslationInfo IS NULL),
+m AS (SELECT r.ticker, a.DATE, a.url FROM art a JOIN regles r ON REGEXP_CONTAINS(a.u, r.motif)),
+u AS (SELECT * EXCEPT(k) FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY ticker, url ORDER BY DATE) AS k FROM m)
+      WHERE k = 1),
+s AS (SELECT *, ROW_NUMBER() OVER (PARTITION BY ticker, DIV(DATE, 100000000) ORDER BY FARM_FINGERPRINT(url)) AS rang,
+             COUNT(*) OVER (PARTITION BY ticker, DIV(DATE, 100000000)) AS nb_total FROM u)
+SELECT ticker, DATE, url, nb_total FROM s WHERE rang <= {TITRES_PAR_MOIS * 2}
+"""
+
+
+def titre_depuis_url(url: str) -> str | None:
+    """« https://site.com/2017/03/02/apple-widens-patent-war-123456.html » -> « apple widens patent war »."""
+    import re
+    morceaux = [m for m in re.split(r"[/?#=&]", url) if m.count("-") + m.count("_") >= 3]
+    if not morceaux:
+        return None
+    s = max(morceaux, key=len)
+    s = re.sub(r"\.(s?html?|php|aspx?|cms|ece)$", "", s, flags=re.I)
+    s = re.sub(r"[-_+]+", " ", s)
+    s = re.sub(r"\b(?=\w*\d)\w{6,}\b", " ", s)        # identifiants (58b5ce29e4b0..., 12345678)
+    s = " ".join(s.split())
+    return s if len(s.split()) >= 4 else None
+
+
+def avant2019() -> None:
+    """2017-01 à 2019-09 : articles dont l'URL cite l'entreprise ; titre tiré de l'URL ; 300 par mois au plus."""
+    c = client()
+    for annee in (2017, 2018, 2019):
+        fichier = DOSSIER / f"bq_url_{annee}.csv"
+        if fichier.exists():
+            print(f"{annee} : déjà reçu ({fichier.name})")
+            continue
+        fin = "2019-10-01" if annee == 2019 else f"{annee + 1}-01-01"
+        df = c.query(requete_url(f"{annee}-01-01", fin)).to_dataframe()
+        df["titre"] = df["url"].map(titre_depuis_url)
+        df = df.dropna(subset=["titre"])
+        df["mois"] = df["DATE"] // 100000000          # 600 URL demandées par mois : on garde 300 titres utilisables
+        df = df.groupby(["ticker", "mois"], group_keys=False).head(TITRES_PAR_MOIS).drop(columns="mois")
+        df[["ticker", "DATE", "url", "titre", "nb_total"]].to_csv(fichier, index=False)
+        print(f"{annee} : {len(df)} titres, {df['ticker'].nunique()} entreprises -> {fichier.name}", flush=True)
 
 
 def requete(debut: str, fin: str) -> str:
@@ -134,7 +208,8 @@ def telecharger() -> None:
 
 def lire_bq() -> pd.DataFrame:
     """Tous les bq_<AAAA>.csv -> colonnes de lire_articles (date fin de mois, ticker, titre, publie, url) + nb_total."""
-    morceaux = [pd.read_csv(f, dtype={"DATE": "int64"}) for f in sorted(DOSSIER.glob("bq_20[12][0-9].csv"))]
+    fichiers = sorted(DOSSIER.glob("bq_20[12][0-9].csv")) + sorted(DOSSIER.glob("bq_url_20[12][0-9].csv"))
+    morceaux = [pd.read_csv(f, dtype={"DATE": "int64"}) for f in fichiers]
     if not morceaux:
         return pd.DataFrame(columns=["date", "ticker", "titre", "publie", "url", "nb_total"])
     x = pd.concat(morceaux, ignore_index=True)
@@ -144,4 +219,4 @@ def lire_bq() -> pd.DataFrame:
 
 
 if __name__ == "__main__":
-    {"estimer": estimer, "telecharger": telecharger}[sys.argv[1] if len(sys.argv) > 1 else "estimer"]()
+    {"estimer": estimer, "telecharger": telecharger, "avant2019": avant2019}[sys.argv[1] if len(sys.argv) > 1 else "estimer"]()
