@@ -23,17 +23,34 @@ from sklearn.linear_model import LinearRegression, Ridge
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from sklearn.tree import DecisionTreeRegressor
 
+from dataclasses import replace
+
 from src.config import RANDOM_STATE
 from src.preprocessing import Donnees, faire_pipeline, horizon_cible, splits_temporels
 
 CIBLES_REG = ["y_ret_1m", "y_vol_1m"]
 PERSISTANCE = {"y_ret_1m": "ret_1m", "y_vol_1m": "vol_1m"}  # y_vol_1m = vol_1m du mois M+1 (dictionnaire)
 
+# v1.2 (consigne du 26/11) : le niveau brut de Google Trends n'est pas comparable d'une entreprise à l'autre
+# (chaque série est remise sur 0-100 à part) ; on garde seulement sa variation trends_var_3m.
+RETIREES = ["trends"]
+# Variables de presse, pour mesurer ce qu'elles apportent (comparaison avec / sans).
+PRESSE = ["gdelt_ton_ent", "gdelt_volume_ratio_ent", "nb_titres", "finbert_score", "finbert_mensuel",
+          "gdelt_ton_pays", "gdelt_volume_pays"]
+ALPHAS = [0.1, 1, 10, 100, 1000, 10000]
+ALPHA_DEFAUT = 10.0
 
-def modeles():
+
+def retirer(d: Donnees, variables) -> Donnees:
+    """Copie de d sans ces variables (ni leur indicateur manque_*)."""
+    a_retirer = set(variables) | {f"manque_{v}" for v in variables}
+    return replace(d, num_cols=[c for c in d.num_cols if c not in a_retirer])
+
+
+def modeles(alpha=ALPHA_DEFAUT):
     return {
         "naif": DummyRegressor(strategy="mean"),
-        "ridge": Ridge(alpha=10.0),
+        "ridge": Ridge(alpha=alpha),
         "arbre": DecisionTreeRegressor(max_depth=5, min_samples_leaf=50, random_state=RANDOM_STATE),
         "foret": RandomForestRegressor(n_estimators=300, max_depth=8, min_samples_leaf=30,
                                        n_jobs=-1, random_state=RANDOM_STATE),
@@ -44,13 +61,41 @@ def _scores(y, p) -> dict:
     return {"mae": mean_absolute_error(y, p), "rmse": float(np.sqrt(mean_squared_error(y, p))), "r2": r2_score(y, p)}
 
 
-def validation_croisee(d: Donnees, n_splits=5):
-    """Prédictions hors échantillon (out-of-fold) sur le train, par modèle, + référence de persistance."""
+def regler_alpha(d: Donnees, alphas=ALPHAS, n_splits=5) -> pd.DataFrame:
+    """RMSE moyen du ridge pour chaque alpha, en validation temporelle sur le TRAIN seulement."""
+    X, y = d.X_train.reset_index(drop=True), d.y_train.reset_index(drop=True)
+    splits = list(splits_temporels(d.train["date"], n_splits, gap_mois=horizon_cible(d.cible)))
+    lignes = []
+    for a in alphas:
+        rmse = [_scores(y.iloc[va], faire_pipeline(Ridge(alpha=a), d.num_cols, d.cat_cols)
+                        .fit(X.iloc[tr], y.iloc[tr]).predict(X.iloc[va]))["rmse"] for tr, va in splits]
+        lignes.append({"cible": d.cible, "mode": d.mode, "alpha": a, "rmse": np.mean(rmse)})
+    return pd.DataFrame(lignes)
+
+
+def comparaison_presse(d: Donnees, alpha=ALPHA_DEFAUT, n_splits=5) -> pd.DataFrame:
+    """Ridge et forêt avec puis sans les variables de presse (FinBERT, GDELT) : ce qu'elles apportent."""
+    presse = [c for c in d.num_cols if c in PRESSE]
+    if not presse:
+        return pd.DataFrame()
+    out = []
+    for version, dd in (("avec", d), ("sans", retirer(d, presse))):
+        p, _, _ = validation_croisee(dd, n_splits, alpha=alpha, noms=("ridge", "foret"))
+        out.append(p[p["modele"].isin(["ridge", "foret"])].assign(presse=version))
+    return (pd.concat(out).groupby(["cible", "mode", "modele", "presse"])[["mae", "rmse", "r2"]].mean()
+            .reset_index())
+
+
+def validation_croisee(d: Donnees, n_splits=5, alpha=ALPHA_DEFAUT, noms=None):
+    """Prédictions hors échantillon (out-of-fold) sur le train, par modèle, + référence de persistance.
+    noms : pour ne faire tourner que certains modèles (ex. ("ridge", "foret"))."""
     X, y = d.X_train.reset_index(drop=True), d.y_train.reset_index(drop=True)
     courant = d.train[PERSISTANCE[d.cible]].reset_index(drop=True)
     splits = list(splits_temporels(d.train["date"], n_splits, gap_mois=horizon_cible(d.cible)))
     lignes, oof = [], {}
-    for nom, m in modeles().items():
+    for nom, m in modeles(alpha).items():
+        if noms is not None and nom not in noms:
+            continue
         pred = pd.Series(np.nan, index=X.index)
         for k, (tr, va) in enumerate(splits):
             pipe = faire_pipeline(m, d.num_cols, d.cat_cols).fit(X.iloc[tr], y.iloc[tr])
@@ -108,11 +153,11 @@ def graphe_reel_predit(oof, y, titre, chemin):
     plt.close(fig)
 
 
-def importance_variables(d: Donnees, top=15) -> pd.DataFrame:
+def importance_variables(d: Donnees, top=15, alpha=ALPHA_DEFAUT) -> pd.DataFrame:
     """Importance (forêt) et |coefficients| (ridge, variables standardisées), entraînés sur tout le train."""
     out = []
     for nom, cle in (("foret", "feature_importances_"), ("ridge", "coef_")):
-        pipe = faire_pipeline(modeles()[nom], d.num_cols, d.cat_cols).fit(d.X_train, d.y_train)
+        pipe = faire_pipeline(modeles(alpha)[nom], d.num_cols, d.cat_cols).fit(d.X_train, d.y_train)
         v = np.ravel(getattr(pipe.named_steps["modele"], cle))
         out.append(pd.DataFrame({"variable": pipe.named_steps["prep"].get_feature_names_out(), "importance": np.abs(v),
                                  "signe": np.sign(v) if nom == "ridge" else np.nan,

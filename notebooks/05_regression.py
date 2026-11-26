@@ -12,11 +12,30 @@ from src.config import FINAL, RACINE
 # Les premiers plis (2016) n'ont pas encore de GDELT (début 2017) : l'imputeur les ignore, c'est attendu.
 warnings.filterwarnings("ignore", message="Skipping features without any observed values")
 from src.preprocessing import preparer
-from src.regression import CIBLES_REG, coefficients_har, graphe_reel_predit, importance_variables, resume, validation_croisee
+from src.regression import (CIBLES_REG, RETIREES, coefficients_har, comparaison_presse, graphe_reel_predit,
+                            importance_variables, regler_alpha, resume, retirer, validation_croisee)
 
 propre = pd.read_parquet(FINAL / "mege2026_propre.parquet")
 FIG = RACINE / "docs" / "figures"
 FIG.mkdir(parents=True, exist_ok=True)
+MODES = ("commun", "etf_pays", "entreprise")
+pd.set_option("display.width", 200)
+
+
+def donnees(cible, mode):
+    """Jeu préparé, sans le niveau brut de trends (non comparable entre entreprises)."""
+    return retirer(preparer(propre, cible, mode), RETIREES)
+
+
+# %% [markdown]
+# ## Réglage de l'alpha du ridge (validation temporelle sur le train seulement)
+# Un alpha fort « rétrécit » les coefficients : utile quand il y a beaucoup de variables et peu de signal.
+
+# %%
+alphas = pd.concat([regler_alpha(donnees(c, m)) for c in CIBLES_REG for m in MODES], ignore_index=True)
+print(alphas.pivot_table(index=["cible", "mode"], columns="alpha", values="rmse").round(4))
+meilleur_alpha = alphas.loc[alphas.groupby(["cible", "mode"])["rmse"].idxmin()].set_index(["cible", "mode"])["alpha"]
+print("\nAlpha retenu :\n", meilleur_alpha.to_string())
 
 # %% [markdown]
 # ## Validation temporelle, trois modes : ETF seuls, entreprises seules, variables communes
@@ -24,15 +43,14 @@ FIG.mkdir(parents=True, exist_ok=True)
 # %%
 plis, imps = [], []
 for cible in CIBLES_REG:
-    for mode in ("commun", "etf_pays", "entreprise"):
-        d = preparer(propre, cible, mode)
-        p, oof, y = validation_croisee(d)
+    for mode in MODES:
+        d, a = donnees(cible, mode), meilleur_alpha[(cible, mode)]
+        p, oof, y = validation_croisee(d, alpha=a)
         plis.append(p)
         graphe_reel_predit(oof, y, f"{cible} · {mode}", FIG / f"reel_predit_{cible}_{mode}.png")
-        imps.append(importance_variables(d))
+        imps.append(importance_variables(d, alpha=a))
 plis = pd.concat(plis)
 res = resume(plis)
-pd.set_option("display.width", 200)
 print(res)
 
 # %% [markdown]
@@ -63,6 +81,19 @@ print(har.pivot(index="mode", columns="modele", values="r2").round(3))
 print("\nPoids du HAR (mode commun, tout le train) :")
 print(coefficients_har(preparer(propre, "y_vol_1m", "commun")))
 
+# %% [markdown]
+# ## Ce qu'apporte la presse (FinBERT, GDELT) : mêmes modèles avec puis sans ces variables
+# Le mode « commun » n'a aucune variable de presse (elles ne s'appliquent qu'à un seul type) : il n'apparaît pas.
+
+# %%
+presse = pd.concat([comparaison_presse(donnees(c, m), alpha=meilleur_alpha[(c, m)])
+                    for c in CIBLES_REG for m in ("etf_pays", "entreprise")])
+tab = presse.pivot_table(index=["cible", "mode", "modele"], columns="presse", values=["rmse", "r2"])
+tab[("r2", "gain")] = tab[("r2", "avec")] - tab[("r2", "sans")]
+print(tab.round(4))
+
 # %%
 plis.to_csv(RACINE / "docs" / "regression_cv.csv", index=False)
 imps.to_csv(RACINE / "docs" / "variables_cles_regression.csv", index=False)
+alphas.to_csv(RACINE / "docs" / "regression_alpha.csv", index=False)
+presse.to_csv(RACINE / "docs" / "regression_presse.csv", index=False)
