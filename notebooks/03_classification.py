@@ -30,6 +30,14 @@ plis = pd.concat(plis)
 resume(plis)
 
 # %% [markdown]
+# ## Les modèles battent-ils une règle en une ligne ?
+# Référence « persistance » (rien à apprendre) : pour `y_vol_haute`, « le risque est déjà au-dessus de son habitude ce mois-ci » ; pour `y_bat_marche`, « il a battu son marché ce mois-ci ».
+
+# %%
+auc = plis.groupby(["cible", "mode", "modele"])["auc"].mean().unstack("modele").round(3)
+auc[["naif", "persistance", "arbre", "foret", "logistique"]]
+
+# %% [markdown]
 # ## Variables clés (forêt et régression logistique)
 
 # %%

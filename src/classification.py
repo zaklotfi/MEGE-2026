@@ -45,7 +45,28 @@ def validation_croisee(d: Donnees, n_splits=5):
             lignes.append({"cible": d.cible, "mode": d.mode, "modele": nom, "pli": k,
                            "auc": roc_auc_score(y.iloc[va], p), "f1": f1_score(y.iloc[va], p > 0.5, zero_division=0)})
         oof[nom] = proba
+    # Règle de persistance (rien à apprendre) : « ce qui se passe ce mois-ci continue le mois suivant ».
+    score, seuil = score_persistance(d)
+    score = score.reset_index(drop=True)
+    for k, (tr, va) in enumerate(splits):
+        s = score.iloc[va].fillna(seuil)  # valeur inconnue = la règle ne dit rien (au seuil)
+        lignes.append({"cible": d.cible, "mode": d.mode, "modele": "persistance", "pli": k,
+                       "auc": roc_auc_score(y.iloc[va], s), "f1": f1_score(y.iloc[va], s > seuil, zero_division=0)})
+    oof["persistance"] = score
     return pd.DataFrame(lignes), oof, y
+
+
+def score_persistance(d: Donnees):
+    """Référence en une ligne, pour vérifier que les modèles font mieux qu'une règle simple.
+    - y_vol_haute : « risque déjà haut » = vol_1m de ce mois / médiane expanding de vol_1m de l'actif
+      (le même seuil que la cible, connu en M) ; au-dessus de 1 → on prédit « volatilité haute ».
+    - y_bat_marche : « il a battu son marché ce mois-ci » = ret_vs_ref_1m ; au-dessus de 0 → « bat le marché »."""
+    t = d.train
+    if d.cible == "y_vol_haute":
+        ordre = t.sort_values(["ticker", "date"])
+        med = ordre.groupby("ticker")["vol_1m"].transform(lambda s: s.expanding(min_periods=12).median())
+        return t["vol_1m"] / med.reindex(t.index), 1.0
+    return t["ret_vs_ref_1m"], 0.0
 
 
 def resume(plis: pd.DataFrame) -> pd.DataFrame:

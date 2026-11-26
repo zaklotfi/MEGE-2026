@@ -9,6 +9,8 @@ Références naïves :
 - « naif » : moyenne du train (prédit toujours la même valeur) ;
 - « persistance » : la valeur du mois courant (vol_1m pour y_vol_1m, ret_1m pour y_ret_1m).
 Un modèle n'est utile que s'il bat ces deux références.
+Référence « métier » pour y_vol_1m : le modèle HAR (Corsi, 2009), une régression linéaire sur 3 horloges
+de volatilité passée (mois, trimestre, année) : le modèle simple que la finance utilise pour le risque.
 """
 import matplotlib
 matplotlib.use("Agg")
@@ -17,7 +19,7 @@ import numpy as np
 import pandas as pd
 from sklearn.dummy import DummyRegressor
 from sklearn.ensemble import RandomForestRegressor
-from sklearn.linear_model import Ridge
+from sklearn.linear_model import LinearRegression, Ridge
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from sklearn.tree import DecisionTreeRegressor
 
@@ -58,7 +60,33 @@ def validation_croisee(d: Donnees, n_splits=5):
     for k, (tr, va) in enumerate(splits):  # persistance : rien à apprendre (une valeur vide prend la moyenne du train)
         p = courant.iloc[va].fillna(y.iloc[tr].mean())
         lignes.append({"cible": d.cible, "mode": d.mode, "modele": "persistance", "pli": k, **_scores(y.iloc[va], p)})
+    if d.cible == "y_vol_1m":  # HAR : seulement pour la volatilité
+        H = horloges_har(d.train).reset_index(drop=True)
+        pred = pd.Series(np.nan, index=X.index)
+        for k, (tr, va) in enumerate(splits):
+            med = H.iloc[tr].median()  # vides remplis par la médiane du train du pli (pas de fuite)
+            m = LinearRegression().fit(H.iloc[tr].fillna(med), y.iloc[tr])
+            pred.iloc[va] = m.predict(H.iloc[va].fillna(med))
+            lignes.append({"cible": d.cible, "mode": d.mode, "modele": "har", "pli": k, **_scores(y.iloc[va], pred.iloc[va])})
+        oof["har"] = pred
     return pd.DataFrame(lignes), oof, y
+
+
+def horloges_har(train: pd.DataFrame) -> pd.DataFrame:
+    """Les 3 « horloges » du modèle HAR (Corsi, 2009), version mensuelle : la volatilité du dernier mois (vol_1m),
+    du dernier trimestre (vol_3m) et la moyenne des vol_1m des 12 derniers mois de l'actif (connue en M, pas de fuite).
+    Le HAR d'origine utilise jour / semaine / mois ; nos données étant mensuelles, on décale d'un cran."""
+    t = train[["date", "ticker", "vol_1m", "vol_3m"]].copy()
+    ordre = t.sort_values(["ticker", "date"])
+    t["vol_12m_moy"] = ordre.groupby("ticker")["vol_1m"].transform(lambda s: s.rolling(12, min_periods=6).mean())
+    return t[["vol_1m", "vol_3m", "vol_12m_moy"]]
+
+
+def coefficients_har(d: Donnees) -> pd.Series:
+    """Poids du HAR appris sur tout le train : quelle horloge compte le plus ?"""
+    H = horloges_har(d.train)
+    m = LinearRegression().fit(H.fillna(H.median()), d.y_train)
+    return pd.Series([*m.coef_, m.intercept_], index=["mois", "trimestre", "annee", "constante"]).round(3)
 
 
 def resume(plis: pd.DataFrame) -> pd.DataFrame:
