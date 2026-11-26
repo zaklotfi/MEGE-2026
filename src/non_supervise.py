@@ -1,4 +1,5 @@
-"""Data mining non supervisé (rôle C · Zakaria) : ACP, discrétisation, régimes de marché, groupes d'actifs.
+"""Data mining non supervisé (rôle C · Zakaria) : ACP, discrétisation, règles d'association (Apriori),
+régimes de marché, groupes d'actifs.
 
 Schéma MEGE-2026, data mining 3 et 4. Règle anti-fuite : tout ce qui s'apprend (médianes, échelle, ACP,
 terciles, centres des clusters) est appris sur l'ENTRAÎNEMENT (2016-2021), puis appliqué aux autres années.
@@ -140,6 +141,46 @@ def discretiser(df, variables=VARS_ITEMS):
     items["y_vol_haute=1"] = (df["y_vol_haute"] == 1).astype(int)
     tab = pd.DataFrame(seuils, index=["seuil_bas", "seuil_haut"]).T
     return items, tab
+
+
+# ======================================================================= règles d'association (Apriori)
+CIBLES_ITEMS = {"y_vol_haute": "y_vol_haute=1", "y_bat_marche": "y_bat_marche=1"}
+
+
+def regles_apriori(df, items, support_min=0.03, longueur_max=3) -> pd.DataFrame:
+    """Règles « SI items ALORS cible », apprises sur le train seulement (2016-2021).
+
+    Pour chaque cible, on garde les lignes du train où la cible est CONNUE (la volatilité « haute » demande
+    12 mois d'historique : les premiers mois de chaque actif n'ont pas de cible). Les items de cible ne sont
+    jamais à gauche d'une règle. Mesures :
+    - support   = part des lignes qui ont à la fois la condition et la conséquence ;
+    - confiance = parmi les lignes qui ont la condition, part qui ont la conséquence ;
+    - lift      = confiance / fréquence normale de la conséquence (1 = la condition n'apporte rien)."""
+    from mlxtend.frequent_patterns import apriori, association_rules
+    gauche = [c for c in items.columns if "=" in c and not c.startswith(("y_", "type="))]
+    sorties = []
+    for cible, item in CIBLES_ITEMS.items():
+        ok = est_train(df) & df[cible].notna()
+        X = items.loc[ok, gauche + [item]].astype(bool)
+        freq = apriori(X, min_support=support_min, use_colnames=True, max_len=longueur_max)
+        r = association_rules(freq, metric="confidence", min_threshold=0.0)
+        r = r[r["consequents"].apply(lambda s: s == frozenset([item])) & r["antecedents"].apply(lambda s: item not in s)]
+        sorties.append(pd.DataFrame({
+            "cible": cible, "si": r["antecedents"].apply(lambda s: " ET ".join(sorted(s))),
+            "nb_items": r["antecedents"].apply(len), "support": r["support"], "confiance": r["confidence"],
+            "lift": r["lift"], "frequence_cible": X[item].mean(), "lignes": len(X)}))
+    return pd.concat(sorties).sort_values(["cible", "lift"], ascending=[True, False]).reset_index(drop=True)
+
+
+def figure_apriori(regles):
+    fig, axes = plt.subplots(1, 2, figsize=(11, 4), sharey=True)
+    for ax, (cible, g) in zip(axes, regles.groupby("cible")):
+        sc = ax.scatter(g["support"], g["confiance"], c=g["lift"], cmap="viridis", s=14, vmin=0.6, vmax=1.8)
+        ax.axhline(g["frequence_cible"].iloc[0], color="black", lw=1, ls="--", label="fréquence normale")
+        ax.set_title(cible); ax.set_xlabel("support"); ax.legend(loc="lower right")
+    axes[0].set_ylabel("confiance")
+    fig.colorbar(sc, ax=axes[1], label="lift")
+    _enregistrer(fig, "apriori_regles.png")
 
 
 # ================================================================================ régimes de marché
@@ -307,6 +348,13 @@ def lancer():
     items.to_parquet(ITEMS)
     seuils.round(4).to_csv(RES / "terciles_seuils.csv")
     print(f"Table d'items : {items.shape[0]} lignes x {items.shape[1] - 3} items -> {ITEMS.name}")
+    regles = regles_apriori(df, items)
+    figure_apriori(regles)
+    regles.round(4).to_csv(RES / "apriori_regles.csv", index=False)
+    for c, g in regles.groupby("cible"):
+        b = g.iloc[0]
+        print(f"Apriori {c} : {len(g)} règles ; meilleure lift {b['lift']:.2f} ({b['si']}), confiance {b['confiance']:.0%} "
+              f"contre {b['frequence_cible']:.0%} d'habitude")
 
     r = regimes(df)
     figures_regimes(r)
@@ -323,7 +371,7 @@ def lancer():
     figures_groupes(g)
     g["actifs"].round(4).to_csv(RES / "groupes_actifs.csv")
     print("Groupes d'actifs :", {k_: (round(v, 3) if isinstance(v, float) else v) for k_, v in g["mesures"].items()})
-    return {"acp": a, "items": items, "regimes": r, "performances": perf, "groupes": g}
+    return {"acp": a, "items": items, "apriori": regles, "regimes": r, "performances": perf, "groupes": g}
 
 
 if __name__ == "__main__":
