@@ -239,10 +239,11 @@ def regimes(df, k=3) -> dict:
 
 
 def performances_par_regime(df, mois) -> pd.DataFrame:
-    """Ce qui se passe le mois SUIVANT selon le régime du mois : rendement, % qui battent le marché, % vol haute."""
-    d = df.merge(mois[["regime"]], left_on="date", right_index=True, how="left")
-    d["periode"] = np.where(est_train(d), "train 2016-2021", np.where(d["date"] >= DEBUT_TEST, "test 2023+", "embargo 2022"))
-    d = d[d["periode"] != "embargo 2022"]
+    """Ce qui se passe le mois SUIVANT selon le régime du mois : rendement, % qui battent le marché, % vol haute.
+    TRAIN 2016-2021 seulement : les cibles 2023+ ne sont lues qu'une fois, au test final (règle anti-fuite 5)."""
+    d = df[est_train(df)].merge(mois[["regime"]], left_on="date", right_index=True, how="left")
+    assert d["date"].max() <= pd.Timestamp(FIN_TRAIN), "performances_par_regime ne doit pas lire l'embargo ni le test"
+    d["periode"] = "train 2016-2021"
     return (d.groupby(["periode", "regime", "type"])
               .agg(mois=("date", "nunique"), y_ret_1m_moyen=("y_ret_1m", "mean"),
                    part_bat_marche=("y_bat_marche", "mean"), part_vol_haute=("y_vol_haute", "mean"))
