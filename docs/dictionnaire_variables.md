@@ -31,6 +31,7 @@ Préfixes réservés : `y_` = cible (jamais en entrée d'un modèle) ; `rang_` =
 | 8 | `src/etape8_cibles.py` | `data/final/a_predire.parquet` (mois sans cible) | `date + ticker` |
 | DM 3 | `src/non_supervise.py` | `data/final/table_items.parquet` (terciles 0/1 + cibles en items, pour Apriori) | `date + ticker` |
 | DM 4 | `src/non_supervise.py` | `data/final/regimes.parquet` (régime de marché : calme, reprise, crise) | `date` |
+| Test final | `src/test_final.py` | `docs/resultats/test_final.csv` (scores 2023+, format long : cible, mode, modele, metrique, valeur), `test_final_kpi.csv`, `test_final_classement.csv` · écrits une seule fois | `cible + mode + modele + metrique` |
 
 Tous les chemins sont dans `src/config.py` : `from src.config import PRIX_MENSUELS, MEGE_BRUT, ...`
 
