@@ -14,7 +14,7 @@ l'embargo de 12 mois de CONVENTIONS.md. y_bat_marche vaut 0/1 ; vide quand la ci
 import numpy as np
 import pandas as pd
 
-from src.config import A_PREDIRE, FINAL, MEGE_BRUT, PRIX_MENSUELS, REFERENCES, TABLE_FUSIONNEE, VARIABLES_MARCHE
+from src.config import A_PREDIRE, FIN_TRAIN, FINAL, MEGE_BRUT, PRIX_MENSUELS, REFERENCES, TABLE_FUSIONNEE, VARIABLES_MARCHE
 
 
 def ajouter_cibles_rendement(table: pd.DataFrame, prix: pd.DataFrame | None = None) -> pd.DataFrame:
@@ -43,10 +43,11 @@ def ajouter_cibles_rendement(table: pd.DataFrame, prix: pd.DataFrame | None = No
 
 def controles_rendement(table: pd.DataFrame, prix: pd.DataFrame | None = None):
     prix = pd.read_parquet(PRIX_MENSUELS) if prix is None else prix
-    b = table["y_bat_marche"].dropna().mean()
-    print(f"y_bat_marche : {b:.1%} de 1 (équilibre attendu proche de 50 %)")
+    train = table[table["date"] <= pd.Timestamp(FIN_TRAIN)]  # aucune cible 2023+ affichée ni lue avant le test final
+    b = train["y_bat_marche"].dropna().mean()
+    print(f"y_bat_marche (train 2016-2021) : {b:.1%} de 1 (équilibre attendu proche de 50 %)")
     px = prix.set_index(["ticker", "date"])["prix"]
-    for r in table.dropna(subset=["y_ret_1m"]).sample(5, random_state=0).itertuples():
+    for r in train.dropna(subset=["y_ret_1m"]).sample(5, random_state=0).itertuples():
         suivant = r.date + pd.offsets.MonthEnd(1)
         assert np.isclose(px[(r.ticker, suivant)] / px[(r.ticker, r.date)] - 1, r.y_ret_1m), f"cible fausse : {r.ticker} {r.date:%Y-%m}"
     print("5 lignes vérifiées : la cible correspond bien au mois M+1.")
@@ -80,9 +81,10 @@ def ajouter_cibles_volatilite(table: pd.DataFrame, marche: pd.DataFrame | None =
 
 def controles_volatilite(table: pd.DataFrame, marche: pd.DataFrame | None = None):
     marche = pd.read_parquet(VARIABLES_MARCHE) if marche is None else marche
-    print(f"y_vol_haute : {table['y_vol_haute'].dropna().mean():.1%} de 1 (proche de 50 % attendu)")
+    train = table[table["date"] <= pd.Timestamp(FIN_TRAIN)]  # aucune cible 2023+ affichée ni lue avant le test final
+    print(f"y_vol_haute (train 2016-2021) : {train['y_vol_haute'].dropna().mean():.1%} de 1 (proche de 50 % attendu)")
     v = marche.set_index(["ticker", "date"])["vol_1m"]
-    for r in table.dropna(subset=["y_vol_1m"]).sample(5, random_state=1).itertuples():
+    for r in train.dropna(subset=["y_vol_1m"]).sample(5, random_state=1).itertuples():
         suivant = r.date + pd.offsets.MonthEnd(1)
         assert np.isclose(v[(r.ticker, suivant)], r.y_vol_1m), f"y_vol_1m faux : {r.ticker} {r.date:%Y-%m}"
     print("5 lignes vérifiées : y_vol_1m est bien la volatilité du mois M+1.")

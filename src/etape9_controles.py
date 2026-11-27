@@ -63,7 +63,8 @@ def main():
     print(vides[(vides > 0.2).any(axis=1)].to_string())
 
     print("\n3 lignes à vérifier à la main contre les sources (Yahoo Finance, FRED) :")
-    for t, d in [("EWZ", "2020-03-31"), ("AAPL", "2022-06-30"), ("TSM", "2024-12-31")]:
+    # dates du train ou de l'embargo seulement : aucune cible y_* 2023+ n'est affichée avant le test final
+    for t, d in [("EWZ", "2020-03-31"), ("AAPL", "2022-06-30"), ("TSM", "2021-12-31")]:
         r = b[(b["ticker"] == t) & (b["date"] == d)]
         if len(r):
             r = r.iloc[0]

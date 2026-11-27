@@ -21,7 +21,7 @@ from sklearn.neighbors import NearestNeighbors
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
-from src.config import DEBUT_TEST, FIN_TRAIN, FINAL, MEGE_BRUT, RACINE, RANDOM_STATE
+from src.config import FIN_TRAIN, FINAL, MEGE_BRUT, RACINE, RANDOM_STATE
 from src.preprocessing import Winsorizer
 
 FIG = RACINE / "docs" / "figures"
@@ -47,6 +47,8 @@ COULEURS = {"calme": "#4c9a2a", "reprise": "#2f6db3", "crise": "#c0392b"}
 def charger() -> pd.DataFrame:
     df = pd.read_parquet(MEGE_BRUT)
     df["date"] = pd.to_datetime(df["date"])
+    # les cibles après le train ne servent à rien ici : elles sont effacées dès la lecture (règle anti-fuite 5)
+    df.loc[~est_train(df), [c for c in df.columns if c.startswith("y_")]] = np.nan
     return df[df["type"].isin(["etf_pays", "entreprise"])].sort_values(["ticker", "date"]).reset_index(drop=True)
 
 
@@ -136,9 +138,11 @@ def discretiser(df, variables=VARS_ITEMS):
         items[f"{v}=haut"] = (x > haut).astype(int)
     items["type=etf_pays"] = (df["type"] == "etf_pays").astype(int)
     items["type=entreprise"] = (df["type"] == "entreprise").astype(int)
-    items["y_bat_marche=1"] = (df["y_bat_marche"] == 1).astype(int)   # cibles : seulement à droite des règles
-    items["y_bat_marche=0"] = (df["y_bat_marche"] == 0).astype(int)
-    items["y_vol_haute=1"] = (df["y_vol_haute"] == 1).astype(int)
+    # cibles : seulement à droite des règles, et seulement sur le train (vides après 2021 : jamais lues avant le test)
+    tr_ = est_train(df)
+    items["y_bat_marche=1"] = (df["y_bat_marche"] == 1).astype(int).where(tr_).astype("Int64")
+    items["y_bat_marche=0"] = (df["y_bat_marche"] == 0).astype(int).where(tr_).astype("Int64")
+    items["y_vol_haute=1"] = (df["y_vol_haute"] == 1).astype(int).where(tr_).astype("Int64")
     tab = pd.DataFrame(seuils, index=["seuil_bas", "seuil_haut"]).T
     return items, tab
 
@@ -223,13 +227,12 @@ def regimes(df, k=3) -> dict:
     m = m.assign(regime=[nom[label] for label in labels], groupe=labels)
 
     ward = AgglomerativeClustering(n_clusters=k, linkage="ward").fit_predict(Xtr)
-    te = (m.index >= pd.Timestamp(DEBUT_TEST))
-    km_test = KMeans(n_clusters=k, n_init=50, random_state=RANDOM_STATE).fit(X[te])
+    # La stabilité sur le test (k-means refait sur les mois 2023+) n'est PAS calculée ici : elle fait partie du
+    # passage unique du test final (src/test_final.py, stabilite_regimes), pour ne rien ajuster sur 2023+ avant.
     mesures = {
         "silhouette_train": silhouette_score(Xtr, km.labels_),
         "davies_bouldin_train": davies_bouldin_score(Xtr, km.labels_),
         "accord_kmeans_ward_train (ARI)": adjusted_rand_score(km.labels_, ward),
-        "stabilite_test (ARI modèle train vs k-means refait sur le test)": adjusted_rand_score(labels[te], km_test.labels_),
     }
     centres = pd.DataFrame(echelle.inverse_transform(km.cluster_centers_), columns=VARS_REGIMES)
     centres.insert(0, "vix", np.exp(centres.pop("log_vix")))
