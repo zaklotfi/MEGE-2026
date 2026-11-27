@@ -27,7 +27,7 @@ FIN_TRAIN, DEBUT_TEST = pd.Timestamp(FIN_TRAIN), pd.Timestamp(DEBUT_TEST)
 # `type` est fixé par le mode, `pays` identifierait l'ETF lui-même : ils restent hors du modèle.
 CAT_MODELE = ["secteur", "region"]
 # Niveaux bruts de l'étape 2 : dépendent de l'échelle de l'actif et dérivent dans le temps, pas des variables.
-NIVEAUX_BRUTS = ["prix", "prix_brut", "dividende", "volume"]
+NIVEAUX_BRUTS = ["prix", "prix_brut", "dividende", "volume", "trends"]  # trends : note 0-100 relative au pic de 2016-2026 = fuite
 SEUIL_VIDE = 0.40
 TYPES_MODELISES = ("etf_pays", "entreprise")
 
