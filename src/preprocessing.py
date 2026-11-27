@@ -9,7 +9,7 @@ Règles issues des consignes de Zakaria (19/11) :
 - l'embargo 2022 est verrouillé par un assert.
 """
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 import pandas as pd
@@ -30,6 +30,10 @@ CAT_MODELE = ["secteur", "region"]
 NIVEAUX_BRUTS = ["prix", "prix_brut", "dividende", "volume", "trends",  # trends : note 0-100 relative au pic de 2016-2026 = fuite
                  "brent", "dollar", "cuivre"]  # niveaux qui dérivent dans le temps (le modèle « reconnaît l'époque») ; on garde leurs _var_1m / _var_3m
 SEUIL_VIDE = 0.40
+# Indicateurs de vide qui disent surtout l'époque (une « horloge ») : exclus des modèles, comme les niveaux bruts.
+# manque_log_taille vaut 1 pour 69 % des lignes d'entreprises en 2016, 24-31 % en 2017-2018, 2-7 % ensuite
+# (nombre d'actions Yahoo absent des vieilles années, et Embraer après son changement de ticker). log_taille reste.
+MANQUE_EXCLUS = {"manque_log_taille"}
 TYPES_MODELISES = ("etf_pays", "entreprise")
 
 # L'embargo de 2022 ne se raccourcit jamais, même pour gagner des données.
@@ -208,6 +212,7 @@ class Donnees:
     cat_cols: list
     train: pd.DataFrame
     _test: pd.DataFrame
+    _nb_lectures_test: int = field(default=0, init=False, repr=False)  # garde : test() ne s'appelle qu'une fois
 
     @property
     def X_train(self): return self.train[self.num_cols + self.cat_cols]
@@ -216,7 +221,11 @@ class Donnees:
     def y_train(self): return self.train[self.cible].astype(int) if self.train[self.cible].isin([0, 1]).all() else self.train[self.cible]
 
     def test(self):
-        """À n'appeler qu'UNE fois, à la fin (samedi soir). Retourne X_test, y_test."""
+        """À n'appeler qu'UNE fois, à la fin (src/test_final.py). Retourne X_test, y_test. Un 2e appel sur le même
+        objet lève une erreur (règle anti-fuite 5 : le test sert une seule fois)."""
+        if self._nb_lectures_test:
+            raise RuntimeError(f"Donnees.test() déjà appelé pour ({self.cible}, {self.mode}) : le test ne se lit qu'une fois")
+        self._nb_lectures_test += 1
         t = self._test
         return t[self.num_cols + self.cat_cols], (t[self.cible].astype(int) if t[self.cible].isin([0, 1]).all() else t[self.cible])
 
@@ -226,7 +235,7 @@ def preparer(df_propre, cible, mode="commun") -> Donnees:
     assert mode in (*TYPES_MODELISES, "commun")
     d = df_propre if mode == "commun" else df_propre[df_propre["type"] == mode]
     cols = applicabilite(df_propre)[mode]
-    num = cols + [f"manque_{c}" for c in cols if f"manque_{c}" in d.columns]
+    num = cols + [f"manque_{c}" for c in cols if f"manque_{c}" in d.columns and f"manque_{c}" not in MANQUE_EXCLUS]
     cats = [c for c in CAT_MODELE if c in d.columns and d[c].nunique(dropna=True) > 1]
     d = d.copy()
     d[cats] = d[cats].astype(object)

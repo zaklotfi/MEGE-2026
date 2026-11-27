@@ -5,20 +5,32 @@ Protocole pré-enregistré : docs/protocole_test_final.md. Tout est figé AVANT 
 - chaque modèle est ajusté sur le TRAIN seulement (faire_pipeline + fonctions existantes de classification,
   regression et evaluation : aucune nouvelle logique de modèle ici) ;
 - le test est lu par UN SEUL appel à d.test() par (cible, mode) ;
-- le script refuse de se relancer si docs/resultats/test_final.csv existe déjà.
+- les variables d'entrée de chaque (cible, mode) sont figées (COLONNES_ENTREE) et vérifiées au lancement.
 
-    python -m src.test_final                       # une seule fois, le jour J
-    python -m src.test_final --chemin-donnees F --dossier-resultats D   # répétition sur un dataset FACTICE
+Gardes sur les VRAIES données (mode par défaut), toutes vérifiées AVANT de lire la moindre donnée :
+- HEAD doit être exactement le tag `gel-avant-test` et aucun fichier suivi ne doit être modifié (git status) ;
+- les résultats vont obligatoirement dans docs/resultats ;
+- refus si docs/resultats/test_final_lance.txt (témoin) ou test_final.csv existe. Le témoin est écrit AVANT le
+  premier d.test() : même après un plantage, le script ne se relance pas tout seul (voir le protocole, § 4).
+
+    python -m src.test_final                                              # une seule fois, le jour J
+    python -m src.test_final --essai --chemin-donnees F --dossier-resultats D   # répétition sur un dataset FACTICE
+                                                                          # (D hors de docs/, F différent du vrai)
 
 Fichiers écrits (dans le dossier de résultats) :
+    test_final_lance.txt       témoin de lancement (date, commit), écrit avant la lecture du test
     test_final.csv             une ligne par (cible, mode, modèle, métrique) : AUC, F1, précision, rappel, exactitude,
-                               R², RMSE, MAE, Diebold-Mariano, stabilité des régimes
+                               R², RMSE, MAE, Diebold-Mariano, stabilité des régimes ; période réelle du test
+                               (debut_test, fin_test, nb_mois_test)
     test_final_kpi.csv         KPI en euros (même alerte, même seuil, même part allégée que sur le train)
+    test_final_kpi_mensuel.csv valeur mois par mois des stratégies du KPI (même format que kpi_euros_valeur_mensuelle.csv)
     test_final_classement.csv  classement des placements par risque (Spearman mensuel, tiers le plus risqué)
 """
 import argparse
 import subprocess
+import warnings
 from dataclasses import replace
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -27,6 +39,7 @@ from sklearn.cluster import KMeans
 from sklearn.linear_model import LinearRegression
 from sklearn.metrics import (accuracy_score, adjusted_rand_score, f1_score, precision_score, recall_score,
                              roc_auc_score)
+from scipy.stats import ConstantInputWarning
 from sklearn.preprocessing import StandardScaler
 
 from src import classification as CL
@@ -40,6 +53,9 @@ RES = RACINE / "docs" / "resultats"
 FICHIER_TEST = "test_final.csv"
 FICHIER_KPI = "test_final_kpi.csv"
 FICHIER_CLASSEMENT = "test_final_classement.csv"
+FICHIER_KPI_MENSUEL = "test_final_kpi_mensuel.csv"
+FICHIER_TEMOIN = "test_final_lance.txt"
+TAG_GEL = "gel-avant-test"
 PROPRE = FINAL / "mege2026_propre.parquet"   # sortie du notebook 01, comme les notebooks 03 et 05
 
 # --------------------------------------------------------------------------------------------------------------------
@@ -81,6 +97,45 @@ MODELES_RETENUS = {
     "classement_risque": {"cible": "y_vol_1m", "modes": ["commun", "etf_pays", "entreprise"]},  # regression.classement_risque
     "regimes": {"k": 3, "variables": list(NS.VARS_REGIMES)},   # stabilité : k-means du train contre k-means refait sur 2023+
 }
+
+# --------------------------------------------------------------------------------------------------------------------
+# VARIABLES D'ENTRÉE figées au gel (27/11/2026) : num_cols et cat_cols que preparer() produit pour chaque mode (les
+# mêmes pour les 4 cibles). Si preprocessing.py, NIVEAUX_BRUTS, SEUIL_VIDE ou le dataset changent, le script s'arrête.
+# --------------------------------------------------------------------------------------------------------------------
+COLONNES_ENTREE = {
+    "commun": {
+        "num": ["ret_1m", "ret_3m", "ret_6m", "mom_12_1", "vol_1m", "vol_3m", "drawdown_6m", "dist_max_12m", "beta_12m",
+                "rsi_14", "ma_ratio", "volume_ratio", "ret_vs_ref_1m", "vix", "vix_var_1m", "vix_var_3m", "dollar_var_1m",
+                "dollar_var_3m", "pente_taux", "pente_taux_var_1m", "pente_taux_var_3m", "brent_var_1m", "brent_var_3m",
+                "cuivre_var_1m", "cuivre_var_3m", "ff_mkt_rf", "ff_smb", "ff_hml", "ff_rmw", "ff_cma", "ff_rf", "mois",
+                "janvier", "rang_ret_1m", "rang_ret_3m", "rang_mom_12_1", "rang_vol_3m"],
+        "cat": ["secteur", "region"],
+    },
+    "etf_pays": {
+        "num": ["ret_1m", "ret_3m", "ret_6m", "mom_12_1", "vol_1m", "vol_3m", "drawdown_6m", "dist_max_12m", "beta_12m",
+                "rsi_14", "ma_ratio", "volume_ratio", "ret_vs_ref_1m", "vix", "vix_var_1m", "vix_var_3m", "dollar_var_1m",
+                "dollar_var_3m", "pente_taux", "pente_taux_var_1m", "pente_taux_var_3m", "brent_var_1m", "brent_var_3m",
+                "cuivre_var_1m", "cuivre_var_3m", "ff_mkt_rf", "ff_smb", "ff_hml", "ff_rmw", "ff_cma", "ff_rf",
+                "pib_croissance", "inflation", "compte_courant_pib", "reserves_mois_import", "chomage", "stabilite_politique",
+                "gpr", "gdelt_ton_pays", "gdelt_volume_pays", "election_3m", "note_credit", "note_var_12m", "mois", "janvier",
+                "rang_ret_1m", "rang_ret_3m", "rang_mom_12_1", "rang_vol_3m", "manque_reserves_mois_import", "manque_chomage",
+                "manque_stabilite_politique"],
+        "cat": ["region"],
+    },
+    "entreprise": {
+        "num": ["ret_1m", "ret_3m", "ret_6m", "mom_12_1", "vol_1m", "vol_3m", "drawdown_6m", "dist_max_12m", "beta_12m",
+                "rsi_14", "ma_ratio", "volume_ratio", "ret_vs_ref_1m", "div_yield_12m", "log_taille", "gdelt_ton_ent",
+                "gdelt_volume_ratio_ent", "nb_titres", "finbert_score", "finbert_mensuel", "trends_var_3m",
+                "volume_dollar_ratio", "surprise_bpa", "vix", "vix_var_1m", "vix_var_3m", "dollar_var_1m", "dollar_var_3m",
+                "pente_taux", "pente_taux_var_1m", "pente_taux_var_3m", "brent_var_1m", "brent_var_3m", "cuivre_var_1m",
+                "cuivre_var_3m", "ff_mkt_rf", "ff_smb", "ff_hml", "ff_rmw", "ff_cma", "ff_rf", "mois", "janvier",
+                "rang_ret_1m", "rang_ret_3m", "rang_mom_12_1", "rang_vol_3m", "manque_finbert_score",
+                "manque_trends_var_3m", "manque_surprise_bpa"],
+        "cat": ["secteur", "region"],
+    },
+}
+
+
 ENTRAINEMENT = f"train 2016-01 -> {FIN_TRAIN[:7]} (embargo 2022 non utilisé)"
 
 
@@ -102,21 +157,54 @@ def verifier_reglages():
     assert EV.kpi_euros.__defaults__ == (k["capital"], k["part_en_alerte"]), "réglages du KPI changés"
 
 
+DATES_TEST = set()   # mois effectivement lus dans le test (pour écrire la période réelle)
+
+
 def lire_test(d):
     """LE seul accès au test pour (cible, mode) : un appel à d.test(). Les colonnes d'identification (date, ticker)
     et celles du KPI (y_ret_1m, ff_rf) sont prises sur exactement les mêmes lignes."""
     X, y = d.test()
     lignes = d._test.loc[X.index]
     assert lignes["date"].min() >= pd.Timestamp(DEBUT_TEST), "une ligne de test date d'avant 2023"
+    DATES_TEST.update(lignes["date"].unique())
     return X, y, lignes
 
 
-def _commit():
+def _git(*args):
+    """Sortie d'une commande git dans le dépôt (None si git ou le dépôt sont absents)."""
     try:
-        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=RACINE, capture_output=True,
-                              text=True, check=True).stdout.strip()
-    except Exception:
-        return "inconnu"
+        r = subprocess.run(["git", *args], cwd=RACINE, capture_output=True, text=True)
+    except OSError:
+        return None
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def _commit():
+    """Version du code : « gel-avant-test » attendu sur les vraies données (--dirty si fichier suivi modifié)."""
+    return _git("describe", "--tags", "--dirty", "--always") or "inconnu"
+
+
+def verifier_git():
+    """Vraies données : HEAD = tag gel-avant-test, aucun fichier SUIVI modifié (les non suivis sont ignorés)."""
+    tag = _git("describe", "--tags", "--exact-match", "HEAD")
+    if tag != TAG_GEL:
+        raise SystemExit(f"REFUS : HEAD n'est pas le tag {TAG_GEL} (git describe --tags --exact-match HEAD -> {tag!r}). "
+                         f"Faire « git checkout {TAG_GEL} » avant le test final.")
+    modifies = _git("status", "--porcelain", "--untracked-files=no")
+    if modifies is None or modifies:
+        raise SystemExit(f"REFUS : arbre de travail non propre (fichiers suivis modifiés) :\n{modifies}")
+
+
+def verifier_colonnes(propre):
+    """Les variables d'entrée produites par preparer() sont-elles exactement celles du gel ?"""
+    for cible in MODELES_RETENUS["classification"]["cibles"] + MODELES_RETENUS["regression"]["cibles"]:
+        for mode, attendu in COLONNES_ENTREE.items():
+            d = preparer(propre, cible, mode)
+            if d.num_cols != attendu["num"] or d.cat_cols != attendu["cat"]:
+                en_plus = sorted(set(d.num_cols + d.cat_cols) - set(attendu["num"] + attendu["cat"]))
+                en_moins = sorted(set(attendu["num"] + attendu["cat"]) - set(d.num_cols + d.cat_cols))
+                raise SystemExit(f"REFUS : variables d'entrée de ({cible}, {mode}) différentes du gel : "
+                                 f"en plus {en_plus}, en moins {en_moins}" + ("" if en_plus or en_moins else " (ordre)"))
 
 
 def _scores_classif(y, p, seuil) -> dict:
@@ -183,7 +271,9 @@ def regression(propre, historique):
                                    {"dm_stat": dm["stat_dm"], "dm_p_valeur": dm["p_valeur"],
                                     "dm_part_mois_a_gagne": dm["part_mois_a_gagne"]}, len(y))
                 p0.pop("persistance")   # classement_risque la recalcule elle-même depuis vol_1m
-                classement.append(RG.classement_risque(vue, p0, y0))
+                with warnings.catch_warnings():   # mois où une prédiction est constante : Spearman vide, déjà retiré
+                    warnings.simplefilter("ignore", ConstantInputWarning)
+                    classement.append(RG.classement_risque(vue, p0, y0))
     return out, pd.concat(classement)
 
 
@@ -191,8 +281,8 @@ def kpi_test(kpi):
     d, lignes, preds = kpi
     vue = replace(d, train=lignes.reset_index(drop=True))
     p0 = {n: preds[n].reset_index(drop=True) for n in ["naif"] + MODELES_RETENUS["kpi_euros"]["alertes"]}
-    tableau, _ = EV.kpi_euros(vue, p0)
-    return tableau.drop(columns=["perte mars 2020 pour 1 M€"])   # sans objet sur 2023+
+    tableau, valeurs = EV.kpi_euros(vue, p0)
+    return tableau.drop(columns=["perte mars 2020 pour 1 M€"]), valeurs   # perte mars 2020 : sans objet sur 2023+
 
 
 def charger_x(chemin):
@@ -220,41 +310,80 @@ def stabilite_regimes(brut_x):
     return _lignes("regimes", "mois", "kmeans_train", scores, int(te.sum()))
 
 
-def lancer(chemin_donnees=PROPRE, dossier=RES, chemin_brut=MEGE_BRUT, chemin_historique=VARIABLES_MARCHE):
-    dossier = __import__("pathlib").Path(dossier)
-    cible_csv = dossier / FICHIER_TEST
-    if cible_csv.exists():
-        raise SystemExit(f"REFUS : {cible_csv} existe déjà. Le test final ne se lance qu'UNE fois (règle anti-fuite 5) ; "
-                         "ne pas supprimer ce fichier pour relancer.")
+def _refuser_si_deja_lance(dossier):
+    for f in (FICHIER_TEMOIN, FICHIER_TEST):
+        if (dossier / f).exists():
+            raise SystemExit(f"REFUS : {dossier / f} existe déjà. Le test final ne se lance qu'UNE fois (règle anti-fuite 5) ; "
+                             "ne pas supprimer ce fichier pour relancer (procédure en cas de plantage : protocole, § 4).")
+
+
+def lancer(chemin_donnees=PROPRE, dossier=RES, chemin_brut=MEGE_BRUT, chemin_historique=VARIABLES_MARCHE, essai=False):
+    """essai=False : le vrai test (vraies données, docs/resultats, tag gel-avant-test, une seule fois).
+    essai=True  : répétition sur un dataset FACTICE, dans un dossier hors de docs/ ; pas de contrôle git."""
+    chemin_donnees, dossier = Path(chemin_donnees).resolve(), Path(dossier).resolve()
+    if essai:
+        if chemin_donnees == PROPRE.resolve():
+            raise SystemExit("REFUS : --essai ne s'utilise qu'avec un dataset factice (--chemin-donnees), pas le vrai.")
+        if dossier.is_relative_to((RACINE / "docs").resolve()):
+            raise SystemExit("REFUS : --essai écrit hors de docs/ (choisir un dossier temporaire).")
+    else:
+        if (chemin_donnees != PROPRE.resolve() or dossier != RES.resolve()
+                or Path(chemin_brut).resolve() != MEGE_BRUT.resolve()
+                or Path(chemin_historique).resolve() != VARIABLES_MARCHE.resolve()):
+            raise SystemExit("REFUS : le vrai test lit data/final/mege2026_propre.parquet et écrit dans docs/resultats ; "
+                             "pour un dataset factice, utiliser --essai.")
+        verifier_git()
+    _refuser_si_deja_lance(dossier)
     verifier_reglages()
+    # --- toutes les gardes sont passées : lecture des données (le test n'est pas encore lu)
     propre = pd.read_parquet(chemin_donnees)
     propre["date"] = pd.to_datetime(propre["date"])
+    verifier_colonnes(propre)
     historique = historique_marche(chemin_historique)
+
+    commit = _commit()
+    lance = pd.Timestamp.now().strftime("%Y-%m-%d %H:%M")
+    dossier.mkdir(parents=True, exist_ok=True)
+    with open(dossier / FICHIER_TEMOIN, "x", encoding="utf-8") as f:   # "x" : échoue si le fichier existe déjà
+        f.write(f"Test final lancé le {lance} · commit {commit} · {'ESSAI (dataset factice)' if essai else 'VRAIES DONNÉES'}\n"
+                f"données : {chemin_donnees}\n")
+    DATES_TEST.clear()
 
     lignes_cl, kpi = classification(propre, historique)
     lignes_rg, classement = regression(propre, historique)
     lignes_ns = stabilite_regimes(charger_x(chemin_brut))
-    kpi_tab = kpi_test(kpi)
+    kpi_tab, kpi_mensuel = kpi_test(kpi)
 
-    infos = {"periode": f"test {DEBUT_TEST[:7]} ->", "entrainement": ENTRAINEMENT, "commit": _commit(),
-             "date_lancement": pd.Timestamp.now().strftime("%Y-%m-%d %H:%M")}
-    res = pd.DataFrame(lignes_cl + lignes_rg + lignes_ns).assign(**infos)
-    dossier.mkdir(parents=True, exist_ok=True)
+    mois = sorted(DATES_TEST)
+    infos = {"periode": f"test {DEBUT_TEST[:7]} ->", "entrainement": ENTRAINEMENT, "commit": commit,
+             "date_lancement": lance}
+    periode = {"debut_test": pd.Timestamp(mois[0]).strftime("%Y-%m-%d"), "fin_test": pd.Timestamp(mois[-1]).strftime("%Y-%m-%d"),
+               "nb_mois_test": len(mois)}
+    res = pd.DataFrame(lignes_cl + lignes_rg + lignes_ns).assign(**periode, **infos)
     kpi_tab.round(4).rename_axis("strategie").reset_index().assign(**infos).to_csv(dossier / FICHIER_KPI, index=False)
+    kpi_mensuel.round(0).rename_axis("date").to_csv(dossier / FICHIER_KPI_MENSUEL)
     classement.round(4).assign(**infos).to_csv(dossier / FICHIER_CLASSEMENT, index=False)
-    res.round(4).to_csv(cible_csv, index=False)   # écrit en dernier : sa présence = test fait
-    with pd.option_context("display.width", 250, "display.max_rows", 400, "display.max_columns", 20, "display.float_format", "{:.3f}".format):
+    res.round(4).to_csv(dossier / FICHIER_TEST, index=False)   # écrit en dernier : sa présence = test complet
+    with pd.option_context("display.width", 250, "display.max_rows", 400, "display.max_columns", 20,
+                           "display.float_format", "{:.3f}".format):
         print(res.pivot_table(index=["cible", "mode", "modele"], columns="metrique", values="valeur").dropna(how="all", axis=1))
         print("\n", kpi_tab, "\n\n", classement)
-    print(f"\nTest final écrit : {cible_csv}")
-    return {"resultats": res, "kpi": kpi_tab, "classement": classement}
+    print(f"\nPériode du test : {periode['debut_test']} -> {periode['fin_test']} ({periode['nb_mois_test']} mois)")
+    print(f"Test final écrit : {dossier / FICHIER_TEST}")
+    return {"resultats": res, "kpi": kpi_tab, "kpi_mensuel": kpi_mensuel, "classement": classement}
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description="Test final 2023+, passage unique.")
-    ap.add_argument("--chemin-donnees", default=PROPRE, help="mege2026_propre.parquet (ou un dataset factice)")
-    ap.add_argument("--dossier-resultats", default=RES, help="dossier où écrire test_final*.csv")
+    ap.add_argument("--essai", action="store_true",
+                    help="répétition sur un dataset FACTICE : exige --chemin-donnees et --dossier-resultats hors de docs/")
+    ap.add_argument("--chemin-donnees", default=None, help="(--essai) dataset factice au format de mege2026_propre")
+    ap.add_argument("--dossier-resultats", default=None, help="(--essai) dossier temporaire où écrire test_final*")
     ap.add_argument("--chemin-brut", default=MEGE_BRUT, help="pour les régimes (variables X seulement)")
     ap.add_argument("--chemin-historique", default=VARIABLES_MARCHE, help="vol_1m / vol_3m depuis 2015 (X seulement)")
     a = ap.parse_args()
-    lancer(a.chemin_donnees, a.dossier_resultats, a.chemin_brut, a.chemin_historique)
+    if a.essai and (a.chemin_donnees is None or a.dossier_resultats is None):
+        ap.error("--essai exige --chemin-donnees et --dossier-resultats")
+    if not a.essai and (a.chemin_donnees or a.dossier_resultats):
+        ap.error("le vrai test n'accepte ni --chemin-donnees ni --dossier-resultats (utiliser --essai pour un dataset factice)")
+    lancer(a.chemin_donnees or PROPRE, a.dossier_resultats or RES, a.chemin_brut, a.chemin_historique, essai=a.essai)
