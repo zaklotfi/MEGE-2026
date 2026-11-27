@@ -100,3 +100,17 @@ def importance_variables(d: Donnees, top=15) -> pd.DataFrame:
     imp = pd.concat(out)
     imp["variable"] = imp["variable"].str.replace(r"^(num|cat)__", "", regex=True)
     return imp.sort_values(["modele", "importance"], ascending=[True, False]).groupby("modele").head(top)
+
+
+def auc_par_regime(d, oof, y, regimes):
+    """AUC de chaque modèle, calculée séparément dans chaque régime de marché (calme, reprise, crise).
+    oof et y viennent de validation_croisee(d) : prédictions hors échantillon sur le train."""
+    regime = d.train["date"].reset_index(drop=True).map(regimes)
+    lignes = []
+    for nom, p in oof.items():
+        for r in ["calme", "reprise", "crise"]:
+            m = (regime == r) & p.notna()
+            if y[m].nunique() == 2:  # il faut des 0 et des 1 pour calculer une AUC
+                lignes.append({"cible": d.cible, "mode": d.mode, "modele": nom, "regime": r,
+                               "lignes": int(m.sum()), "auc": roc_auc_score(y[m], p[m])})
+    return pd.DataFrame(lignes)

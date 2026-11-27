@@ -45,6 +45,35 @@ imps = pd.concat(imps)
 cles = imps[imps["modele"] == "foret"].groupby(["cible", "mode"]).head(5)
 cles
 
+# %% [markdown]
+# ## Les modèles marchent-ils mieux en période calme, de reprise ou de crise ?
+# Mêmes prédictions hors échantillon (validation temporelle), AUC calculée séparément dans chaque régime de marché
+# (calme / reprise / crise, trouvés par K-means dans le notebook 04).
+
+# %%
+from src.classification import auc_par_regime
+regimes = pd.read_parquet(FINAL / "regimes.parquet")["regime"]
+par_reg = []
+for cible in CIBLES_CLASSIF:
+    for mode in ("commun", "etf_pays", "entreprise"):
+        d = preparer(propre, cible, mode)
+        _, oof, y = validation_croisee(d)
+        par_reg.append(auc_par_regime(d, oof, y, regimes))
+par_reg = pd.concat(par_reg)
+par_reg.to_csv(RACINE / "docs" / "classification_par_regime.csv", index=False)
+par_reg.pivot_table(index=["cible", "mode", "modele"], columns="regime", values="auc").round(3)[["calme", "reprise", "crise"]]
+
+# %% [markdown]
+# Lecture : la forêt est utile surtout en période de **REPRISE** (AUC 0,71 en mode commun) et inutile en période
+# **calme** (0,45, moins bien que le hasard) ; en crise, elle est faible (0,56). La logistique suit le même schéma
+# (0,47 calme, 0,63 reprise, 0,54 crise).
+# La règle « risque déjà haut » (persistance) reste la meilleure partout (0,65 à 0,74 en mode commun, jusqu'à 0,77
+# pour les entreprises en reprise). Pour `y_bat_marche`, tout reste autour de 0,50 dans les trois régimes (0,44 à
+# 0,55) : le sens ne se prévoit dans aucune météo.
+# Pour l'oral : « le régime change la qualité de nos modèles, mais pas la conclusion ».
+# Note : chiffres calculés sans les niveaux bruts du Brent, du dollar et du cuivre (retirés le 27/11) ; la
+# persistance, qui n'utilise pas ces variables, est identique au calcul précédent (0,645 / 0,737 / 0,716).
+
 # %%
 plis.to_csv(RACINE / "docs" / "classification_cv.csv", index=False)
 imps.to_csv(RACINE / "docs" / "variables_cles_classification.csv", index=False)
