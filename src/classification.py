@@ -52,7 +52,12 @@ def validation_croisee(d: Donnees, n_splits=5):
         s = score.iloc[va].fillna(seuil)  # valeur inconnue = la règle ne dit rien (au seuil)
         lignes.append({"cible": d.cible, "mode": d.mode, "modele": "persistance", "pli": k,
                        "auc": roc_auc_score(y.iloc[va], s), "f1": f1_score(y.iloc[va], s > seuil, zero_division=0)})
-    oof["persistance"] = score
+    # comme les modèles : la règle n'est notée que sur les mois de validation (le score existe dès 2016 depuis qu'il
+    # est calculé sur tout l'historique ; sans ce masque, auc_par_regime la noterait aussi sur le 1er bloc de 2016)
+    valide = np.zeros(len(score), dtype=bool)
+    for _, va in splits:
+        valide[va] = True
+    oof["persistance"] = score.where(valide)
     return pd.DataFrame(lignes), oof, y
 
 
