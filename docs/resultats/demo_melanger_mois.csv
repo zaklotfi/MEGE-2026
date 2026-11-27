@@ -1,0 +1,11 @@
+cible,mode,modele,decoupage,pli,auc_validation,auc_mois_appris
+y_vol_haute,commun,foret,dans le temps (honnête),0,0.5894,0.8428
+y_vol_haute,commun,foret,dans le temps (honnête),1,0.5419,0.8568
+y_vol_haute,commun,foret,dans le temps (honnête),2,0.4402,0.8628
+y_vol_haute,commun,foret,dans le temps (honnête),3,0.7066,0.8518
+y_vol_haute,commun,foret,dans le temps (honnête),4,0.6246,0.8703
+y_vol_haute,commun,foret,mois mélangés (triche),0,0.8221,0.8647
+y_vol_haute,commun,foret,mois mélangés (triche),1,0.8054,0.8667
+y_vol_haute,commun,foret,mois mélangés (triche),2,0.8476,0.8564
+y_vol_haute,commun,foret,mois mélangés (triche),3,0.8143,0.8652
+y_vol_haute,commun,foret,mois mélangés (triche),4,0.8236,0.8625
