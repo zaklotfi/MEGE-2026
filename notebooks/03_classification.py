@@ -64,15 +64,17 @@ par_reg.to_csv(RACINE / "docs" / "classification_par_regime.csv", index=False)
 par_reg.pivot_table(index=["cible", "mode", "modele"], columns="regime", values="auc").round(3)[["calme", "reprise", "crise"]]
 
 # %% [markdown]
-# Lecture : la forêt est utile surtout en période de **REPRISE** (AUC 0,71 en mode commun) et inutile en période
+# Lecture : la forêt est utile surtout en période de **REPRISE** (AUC 0,70 en mode commun) et inutile en période
 # **calme** (0,45, moins bien que le hasard) ; en crise, elle est faible (0,56). La logistique suit le même schéma
 # (0,47 calme, 0,63 reprise, 0,54 crise).
-# La règle « risque déjà haut » (persistance) reste la meilleure partout (0,65 à 0,74 en mode commun, jusqu'à 0,77
+# La règle « risque déjà haut » (persistance) reste la meilleure partout (0,65 à 0,73 en mode commun, jusqu'à 0,76
 # pour les entreprises en reprise). Pour `y_bat_marche`, tout reste autour de 0,50 dans les trois régimes (0,44 à
-# 0,55) : le sens ne se prévoit dans aucune météo.
+# 0,54) : le sens ne se prévoit dans aucune météo.
 # Pour l'oral : « le régime change la qualité de nos modèles, mais pas la conclusion ».
-# Note : chiffres calculés sans les niveaux bruts du Brent, du dollar et du cuivre (retirés le 27/11) ; la
-# persistance, qui n'utilise pas ces variables, est identique au calcul précédent (0,645 / 0,737 / 0,716).
+# Note : chiffres calculés sans les niveaux bruts du Brent, du dollar et du cuivre (retirés le 27/11). Depuis le
+# 27/11 (lot A), le seuil de la persistance est la médiane de vol_1m calculée sur tout l'historique depuis 2015 (le
+# même que la cible) et la règle n'est notée que sur les mois de validation, comme les modèles : 0,650 / 0,721 / 0,726
+# (calme / reprise / crise, mode commun) au lieu de 0,645 / 0,737 / 0,716.
 
 # %%
 plis.to_csv(RACINE / "docs" / "classification_cv.csv", index=False)

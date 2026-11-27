@@ -109,11 +109,12 @@ par_reg.to_csv(RACINE / "docs" / "regression_par_regime.csv", index=False)
 print(par_reg.pivot_table(index=["cible", "mode", "modele"], columns="regime", values="r2").round(3)[["calme", "reprise", "crise"]])
 
 # %% [markdown]
-# Lecture : tous les modèles prévoient beaucoup moins bien la volatilité en **crise** (R² entre 0,07 et 0,16)
-# qu'en période calme ou de reprise (≈ 0,3 à 0,4, mode commun et entreprises). En crise, la volatilité fait des
-# sauts que le passé n'annonce pas. HAR est le meilleur en période calme, la forêt en reprise ; en crise, c'est le
-# Ridge bien freiné qui résiste le mieux (0,14 commun, 0,16 entreprises), mais tous restent faibles.
-# Pour les ETF, la reprise est mal prévue par tous les modèles (R² négatifs) : peu de mois de reprise dans le train.
+# Lecture : tous les modèles prévoient beaucoup moins bien la volatilité en **crise** (R² entre 0,03 et 0,16)
+# qu'en période calme ou de reprise (≈ 0,3 à 0,5, mode commun et entreprises). En crise, la volatilité fait des
+# sauts que le passé n'annonce pas. HAR est le meilleur en période calme et en reprise (0,41 et 0,45 en mode commun) ;
+# en crise, c'est le Ridge bien freiné qui résiste le mieux (0,14 commun, 0,16 entreprises), mais tous restent faibles.
+# Pour les ETF, la reprise est mal prévue (R² très négatifs pour l'arbre et la forêt, à peine au-dessus de 0 pour le
+# Ridge et le HAR) : peu de mois de reprise dans le train.
 # Pour le rendement, rien ne bat la moyenne dans aucun des trois régimes : le gain ne se prévoit dans aucune météo.
 # Pour l'oral : « nos modèles sont surtout utiles quand ça va bien ; en crise, il faut se fier au régime lui-même
 # (alerte) plutôt qu'à la prévision chiffrée ».
@@ -131,9 +132,9 @@ dm.to_csv(RACINE / "docs" / "tests_significativite.csv", index=False)
 print(dm[["mode", "a", "b", "plis_har_gagne", "plis", "part_mois_a_gagne", "stat_dm", "p_valeur"]].round(3).to_string(index=False))
 
 # %% [markdown]
-# Lecture : HAR fait mieux que la forêt dans **4 plis sur 5** et environ **2 mois sur 3**, dans les trois modes ; face
-# au Ridge freiné, il gagne 3 ou 4 plis sur 5 et environ 60 % des mois. Mais aucun écart n'est **significatif**
-# (p entre 0,20 et 0,85) : les mois de crise (2020) font varier les erreurs bien plus que l'écart entre modèles.
+# Lecture : HAR fait mieux que la forêt dans **3 plis sur 5** et 58 à 70 % des mois, dans les trois modes ; face
+# au Ridge freiné, il gagne 3 plis sur 5 et 57 à 65 % des mois. Mais aucun écart n'est **significatif**
+# (p entre 0,21 et 0,90) : les mois de crise (2020) font varier les erreurs bien plus que l'écart entre modèles.
 # Conclusion honnête pour l'oral : « un modèle de 3 lignes fait au moins aussi bien qu'une forêt de 300 arbres ; nos
 # dizaines de variables n'apportent rien de démontrable au-delà de la volatilité passée ».
 
@@ -151,10 +152,10 @@ print(classement.round(3).to_string(index=False))
 
 # %% [markdown]
 # Lecture : c'est la réponse au « OÙ ». Chaque mois, le classement des placements par risque prévu ressemble
-# fortement au classement réalisé : Spearman ≈ **0,72** (mode commun et entreprises, 0,63-0,65 pour les ETF), positif
-# **presque tous les mois** (59 ou 60 sur 60). Parmi les placements annoncés dans le tiers le plus risqué, environ
-# **71 %** y finissent vraiment (le hasard donnerait 33 %). Ridge, forêt et HAR font jeu égal, un peu mieux que la
-# simple persistance (0,66). Le modèle ne prévoit pas le gain, mais il sait **quels placements seront les plus agités**
+# fortement au classement réalisé : Spearman ≈ **0,72** (mode commun et entreprises, 0,63-0,66 pour les ETF), positif
+# **presque tous les mois** (58 à 60 sur 60). Parmi les placements annoncés dans le tiers le plus risqué, environ
+# **71 %** y finissent vraiment (70 à 73 % ; le hasard donnerait 33 %). Ridge, forêt et HAR font presque jeu égal (HAR
+# légèrement devant, 0,74), un peu mieux que la simple persistance (0,66). Le modèle ne prévoit pas le gain, mais il sait **quels placements seront les plus agités**
 # le mois suivant : de quoi répartir l'argent selon le risque (pondérer par l'inverse de la volatilité prévue).
 
 # %% [markdown]
