@@ -1,0 +1,2 @@
+Test final lancé le 2026-11-27 19:41 · commit gel-avant-test · VRAIES DONNÉES
+données : /Users/zakarialotfi/Documents/MEGE-2026/data/final/mege2026_propre.parquet

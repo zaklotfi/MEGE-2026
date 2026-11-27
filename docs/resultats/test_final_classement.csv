@@ -1,0 +1,16 @@
+cible,mode,modele,mois,spearman_moyen,part_mois_positifs,tiers_risque_juste,periode,entrainement,commit,date_lancement
+y_vol_1m,commun,ridge,45,0.6649,1.0,0.6587,test 2023-01 ->,train 2016-01 -> 2021-12 (embargo 2022 non utilisé),gel-avant-test,2026-11-27 19:41
+y_vol_1m,commun,arbre,45,0.6003,1.0,0.5979,test 2023-01 ->,train 2016-01 -> 2021-12 (embargo 2022 non utilisé),gel-avant-test,2026-11-27 19:41
+y_vol_1m,commun,foret,45,0.6578,1.0,0.654,test 2023-01 ->,train 2016-01 -> 2021-12 (embargo 2022 non utilisé),gel-avant-test,2026-11-27 19:41
+y_vol_1m,commun,har,45,0.6632,1.0,0.6476,test 2023-01 ->,train 2016-01 -> 2021-12 (embargo 2022 non utilisé),gel-avant-test,2026-11-27 19:41
+y_vol_1m,commun,persistance,45,0.5637,1.0,0.5952,test 2023-01 ->,train 2016-01 -> 2021-12 (embargo 2022 non utilisé),gel-avant-test,2026-11-27 19:41
+y_vol_1m,etf_pays,ridge,45,0.4548,0.9333,0.6444,test 2023-01 ->,train 2016-01 -> 2021-12 (embargo 2022 non utilisé),gel-avant-test,2026-11-27 19:41
+y_vol_1m,etf_pays,arbre,45,0.4741,0.9333,0.6207,test 2023-01 ->,train 2016-01 -> 2021-12 (embargo 2022 non utilisé),gel-avant-test,2026-11-27 19:41
+y_vol_1m,etf_pays,foret,45,0.5759,0.9778,0.6222,test 2023-01 ->,train 2016-01 -> 2021-12 (embargo 2022 non utilisé),gel-avant-test,2026-11-27 19:41
+y_vol_1m,etf_pays,har,45,0.6215,0.9778,0.6622,test 2023-01 ->,train 2016-01 -> 2021-12 (embargo 2022 non utilisé),gel-avant-test,2026-11-27 19:41
+y_vol_1m,etf_pays,persistance,45,0.5817,0.9556,0.6711,test 2023-01 ->,train 2016-01 -> 2021-12 (embargo 2022 non utilisé),gel-avant-test,2026-11-27 19:41
+y_vol_1m,entreprise,ridge,45,0.6557,1.0,0.6469,test 2023-01 ->,train 2016-01 -> 2021-12 (embargo 2022 non utilisé),gel-avant-test,2026-11-27 19:41
+y_vol_1m,entreprise,arbre,45,0.5753,1.0,0.6097,test 2023-01 ->,train 2016-01 -> 2021-12 (embargo 2022 non utilisé),gel-avant-test,2026-11-27 19:41
+y_vol_1m,entreprise,foret,45,0.6396,1.0,0.6321,test 2023-01 ->,train 2016-01 -> 2021-12 (embargo 2022 non utilisé),gel-avant-test,2026-11-27 19:41
+y_vol_1m,entreprise,har,45,0.6495,1.0,0.6568,test 2023-01 ->,train 2016-01 -> 2021-12 (embargo 2022 non utilisé),gel-avant-test,2026-11-27 19:41
+y_vol_1m,entreprise,persistance,45,0.5301,1.0,0.5852,test 2023-01 ->,train 2016-01 -> 2021-12 (embargo 2022 non utilisé),gel-avant-test,2026-11-27 19:41

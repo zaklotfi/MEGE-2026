@@ -1,0 +1,6 @@
+strategie,valeur finale (€),gain annuel,volatilite annuelle,gain / volatilite,pire mois,pire chute,part des lignes en alerte,periode,entrainement,commit,date_lancement
+tout investi,1700020.4123,0.152,0.1169,1.3008,-0.0629,-0.0916,0.0,test 2023-01 ->,train 2016-01 -> 2021-12 (embargo 2022 non utilisé),gel-avant-test,2026-11-27 19:41
+alerte persistance,1532278.874,0.1205,0.0878,1.3729,-0.0381,-0.0769,0.4867,test 2023-01 ->,train 2016-01 -> 2021-12 (embargo 2022 non utilisé),gel-avant-test,2026-11-27 19:41
+alerte arbre,1737683.9791,0.1588,0.1002,1.5848,-0.0421,-0.0857,0.2061,test 2023-01 ->,train 2016-01 -> 2021-12 (embargo 2022 non utilisé),gel-avant-test,2026-11-27 19:41
+alerte foret,1618923.1939,0.1371,0.095,1.4427,-0.0426,-0.09,0.3022,test 2023-01 ->,train 2016-01 -> 2021-12 (embargo 2022 non utilisé),gel-avant-test,2026-11-27 19:41
+alerte logistique,1530639.7927,0.1202,0.0945,1.2723,-0.0597,-0.0747,0.3761,test 2023-01 ->,train 2016-01 -> 2021-12 (embargo 2022 non utilisé),gel-avant-test,2026-11-27 19:41
