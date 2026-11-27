@@ -19,7 +19,7 @@ from sklearn.impute import SimpleImputer
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
-from src.config import CATEGORIELLES, DEBUT_TEST, FIN_TRAIN, IDENTIFIANTS, MEGE_BRUT
+from src.config import CATEGORIELLES, DEBUT_TEST, FIN_TRAIN, IDENTIFIANTS, MEGE_BRUT, VARIABLES_MARCHE
 from src.outils import noter_probleme
 
 FIN_TRAIN, DEBUT_TEST = pd.Timestamp(FIN_TRAIN), pd.Timestamp(DEBUT_TEST)
@@ -109,6 +109,27 @@ def rapport_vides(df) -> dict:
     feats = colonnes_numeriques(df)
     return {"par_colonne": df[feats].isna().mean().sort_values(ascending=False),
             "par_actif": df.groupby("ticker")[feats].apply(lambda g: g.isna().mean().mean()).sort_values(ascending=False)}
+
+
+# ------------------------------------------------------- historique des variables (références)
+def historique_marche(chemin=VARIABLES_MARCHE) -> pd.DataFrame:
+    """vol_1m et vol_3m de chaque actif depuis 2015 (table de l'étape 3), toutes dates : des VARIABLES connues
+    à la fin du mois M, aucune cible. Sert aux références (persistance, HAR) dont les fenêtres glissantes doivent
+    voir tout l'historique de l'actif, comme le seuil de la cible y_vol_haute (étape 8), au lieu de repartir de
+    zéro au début du morceau reçu (train qui commence en 2016, ou test qui commence en 2023)."""
+    h = pd.read_parquet(chemin, columns=["date", "ticker", "vol_1m", "vol_3m"])
+    h["date"] = pd.to_datetime(h["date"]).astype("datetime64[ns]")
+    h["ticker"] = h["ticker"].astype(object)
+    assert not h.duplicated(["ticker", "date"]).any(), "historique : doublon date + ticker"
+    return h.sort_values(["ticker", "date"]).reset_index(drop=True)
+
+
+def aligner(frame, h, colonne) -> pd.Series:
+    """Valeur de `colonne` (calculée sur l'historique h) pour chaque ligne de frame (clé ticker + date)."""
+    cle = frame[["ticker", "date"]].astype({"ticker": object, "date": "datetime64[ns]"})
+    out = cle.merge(h[["ticker", "date", colonne]], on=["ticker", "date"], how="left", validate="many_to_one")
+    assert len(out) == len(frame), "alignement sur l'historique : nombre de lignes changé"
+    return pd.Series(out[colonne].to_numpy(), index=frame.index, name=colonne)
 
 
 # ------------------------------------------------------------------------ découpage

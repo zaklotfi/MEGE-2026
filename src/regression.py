@@ -26,7 +26,7 @@ from sklearn.tree import DecisionTreeRegressor
 from dataclasses import replace
 
 from src.config import RANDOM_STATE
-from src.preprocessing import Donnees, faire_pipeline, horizon_cible, splits_temporels
+from src.preprocessing import Donnees, aligner, faire_pipeline, historique_marche, horizon_cible, splits_temporels
 
 CIBLES_REG = ["y_ret_1m", "y_vol_1m"]
 PERSISTANCE = {"y_ret_1m": "ret_1m", "y_vol_1m": "vol_1m"}  # y_vol_1m = vol_1m du mois M+1 (dictionnaire)
@@ -118,13 +118,16 @@ def validation_croisee(d: Donnees, n_splits=5, noms=None):
     return pd.DataFrame(lignes), oof, y
 
 
-def horloges_har(train: pd.DataFrame) -> pd.DataFrame:
+def horloges_har(frame: pd.DataFrame, historique=None) -> pd.DataFrame:
     """Les 3 « horloges » du modèle HAR (Corsi, 2009), version mensuelle : la volatilité du dernier mois (vol_1m),
     du dernier trimestre (vol_3m) et la moyenne des vol_1m des 12 derniers mois de l'actif (connue en M, pas de fuite).
+    La moyenne sur 12 mois est calculée sur TOUT l'historique de l'étape 3 (depuis 2015, historique_marche), puis
+    reportée sur les lignes de frame : elle ne repart pas de zéro au début du train (2016) ni du test (2023).
     Le HAR d'origine utilise jour / semaine / mois ; nos données étant mensuelles, on décale d'un cran."""
-    t = train[["date", "ticker", "vol_1m", "vol_3m"]].copy()
-    ordre = t.sort_values(["ticker", "date"])
-    t["vol_12m_moy"] = ordre.groupby("ticker")["vol_1m"].transform(lambda s: s.rolling(12, min_periods=6).mean())
+    h = historique_marche() if historique is None else historique.sort_values(["ticker", "date"]).copy()
+    h["vol_12m_moy"] = h.groupby("ticker")["vol_1m"].transform(lambda s: s.rolling(12, min_periods=6).mean())
+    t = frame[["vol_1m", "vol_3m"]].copy()
+    t["vol_12m_moy"] = aligner(frame, h, "vol_12m_moy")
     return t[["vol_1m", "vol_3m", "vol_12m_moy"]]
 
 

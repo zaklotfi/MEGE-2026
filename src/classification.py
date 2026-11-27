@@ -15,7 +15,7 @@ from sklearn.metrics import ConfusionMatrixDisplay, confusion_matrix, f1_score, 
 from sklearn.tree import DecisionTreeClassifier
 
 from src.config import RANDOM_STATE
-from src.preprocessing import Donnees, faire_pipeline, horizon_cible, splits_temporels
+from src.preprocessing import Donnees, aligner, faire_pipeline, historique_marche, horizon_cible, splits_temporels
 
 CIBLES_CLASSIF = ["y_bat_marche", "y_vol_haute"]
 
@@ -56,16 +56,19 @@ def validation_croisee(d: Donnees, n_splits=5):
     return pd.DataFrame(lignes), oof, y
 
 
-def score_persistance(d: Donnees):
+def score_persistance(d: Donnees, frame=None, historique=None):
     """Référence en une ligne, pour vérifier que les modèles font mieux qu'une règle simple.
-    - y_vol_haute : « risque déjà haut » = vol_1m de ce mois / médiane expanding de vol_1m de l'actif
-      (le même seuil que la cible, connu en M) ; au-dessus de 1 → on prédit « volatilité haute ».
-    - y_bat_marche : « il a battu son marché ce mois-ci » = ret_vs_ref_1m ; au-dessus de 0 → « bat le marché »."""
-    t = d.train
+    - y_vol_haute : « risque déjà haut » = vol_1m de ce mois / médiane expanding de vol_1m de l'actif, calculée
+      sur TOUT l'historique de l'étape 3 (depuis 2015), exactement le seuil de la cible (etape8_cibles), connu en M ;
+      au-dessus de 1 → on prédit « volatilité haute ». Ce sont des variables (aucune cible lue) : le seuil est
+      donc le même sur le train et sur le test, sans repartir de zéro au début de chaque période.
+    - y_bat_marche : « il a battu son marché ce mois-ci » = ret_vs_ref_1m ; au-dessus de 0 → « bat le marché ».
+    frame : lignes à noter (d.train par défaut) ; historique : historique_marche() par défaut."""
+    t = d.train if frame is None else frame
     if d.cible == "y_vol_haute":
-        ordre = t.sort_values(["ticker", "date"])
-        med = ordre.groupby("ticker")["vol_1m"].transform(lambda s: s.expanding(min_periods=12).median())
-        return t["vol_1m"] / med.reindex(t.index), 1.0
+        h = historique_marche() if historique is None else historique.sort_values(["ticker", "date"]).copy()
+        h["seuil_vol"] = h.groupby("ticker")["vol_1m"].transform(lambda s: s.expanding(min_periods=12).median())
+        return t["vol_1m"] / aligner(t, h, "seuil_vol"), 1.0
     return t["ret_vs_ref_1m"], 0.0
 
 
