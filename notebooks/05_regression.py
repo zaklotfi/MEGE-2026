@@ -15,8 +15,9 @@ from src.config import FINAL, RACINE
 # Les premiers plis (2016) n'ont pas encore de GDELT (début 2017) : l'imputeur les ignore, c'est attendu.
 warnings.filterwarnings("ignore", message="Skipping features without any observed values")
 from src.preprocessing import preparer
-from src.regression import (ALPHA_RIDGE, CIBLES_REG, coefficients_har, comparaison_presse, graphe_reel_predit,
-                            importance_variables, r2_par_regime, recherche_alpha, resume, validation_croisee)
+from src.regression import (ALPHA_RIDGE, CIBLES_REG, classement_risque, coefficients_har, comparaison_presse,
+                            effet_niveaux, graphe_reel_predit, importance_variables, plis_gagnes, r2_par_regime,
+                            recherche_alpha, resume, test_diebold_mariano, validation_croisee)
 
 propre = pd.read_parquet(FINAL / "mege2026_propre.parquet")
 FIG = RACINE / "docs" / "figures"
@@ -108,14 +109,69 @@ par_reg.to_csv(RACINE / "docs" / "regression_par_regime.csv", index=False)
 print(par_reg.pivot_table(index=["cible", "mode", "modele"], columns="regime", values="r2").round(3)[["calme", "reprise", "crise"]])
 
 # %% [markdown]
-# Lecture : tous les modèles prévoient beaucoup moins bien la volatilité en **crise** (R² entre 0,07 et 0,15)
+# Lecture : tous les modèles prévoient beaucoup moins bien la volatilité en **crise** (R² entre 0,07 et 0,16)
 # qu'en période calme ou de reprise (≈ 0,3 à 0,4, mode commun et entreprises). En crise, la volatilité fait des
 # sauts que le passé n'annonce pas. HAR est le meilleur en période calme, la forêt en reprise ; en crise, c'est le
-# Ridge bien freiné qui résiste le mieux (0,12 commun, 0,15 entreprises), mais tous restent faibles.
+# Ridge bien freiné qui résiste le mieux (0,14 commun, 0,16 entreprises), mais tous restent faibles.
 # Pour les ETF, la reprise est mal prévue par tous les modèles (R² négatifs) : peu de mois de reprise dans le train.
 # Pour le rendement, rien ne bat la moyenne dans aucun des trois régimes : le gain ne se prévoit dans aucune météo.
 # Pour l'oral : « nos modèles sont surtout utiles quand ça va bien ; en crise, il faut se fier au régime lui-même
 # (alerte) plutôt qu'à la prévision chiffrée ».
+
+# %% [markdown]
+# ## HAR bat-il VRAIMENT la forêt ? (test de Diebold-Mariano, train seulement)
+# Écart-type des R² entre plis très grand (±0,2) : on teste si l'écart HAR / forêt dépasse le hasard. Chaque mois,
+# on compare les erreurs au carré des deux modèles (moyenne sur les actifs) ; p < 0,05 = écart significatif.
+
+# %%
+dm = pd.DataFrame([test_diebold_mariano(*sorties[("y_vol_1m", m)], a="har", b=b)
+                   for m in MODES for b in ("foret", "ridge")])
+dm = dm.merge(pd.concat([plis_gagnes(plis, "har", b) for b in ("foret", "ridge")]), on=["cible", "mode", "a", "b"])
+dm.to_csv(RACINE / "docs" / "tests_significativite.csv", index=False)
+print(dm[["mode", "a", "b", "plis_har_gagne", "plis", "part_mois_a_gagne", "stat_dm", "p_valeur"]].round(3).to_string(index=False))
+
+# %% [markdown]
+# Lecture : HAR fait mieux que la forêt dans **4 plis sur 5** et environ **2 mois sur 3**, dans les trois modes ; face
+# au Ridge freiné, il gagne 3 ou 4 plis sur 5 et environ 60 % des mois. Mais aucun écart n'est **significatif**
+# (p entre 0,20 et 0,85) : les mois de crise (2020) font varier les erreurs bien plus que l'écart entre modèles.
+# Conclusion honnête pour l'oral : « un modèle de 3 lignes fait au moins aussi bien qu'une forêt de 300 arbres ; nos
+# dizaines de variables n'apportent rien de démontrable au-delà de la volatilité passée ».
+
+# %% [markdown]
+# ## Où sera le risque ? Classer les placements entre eux, chaque mois
+# Le VIX est le même pour tous les actifs un mois donné : il dit QUAND le marché sera agité, pas QUEL placement.
+# Ici, chaque mois, on classe les actifs selon la volatilité prévue et on compare au classement réalisé
+# (corrélation de rang de Spearman, 1 = classement parfait, 0 = hasard). « tiers_risque_juste » : part des
+# placements annoncés dans le tiers le plus risqué qui y finissent vraiment (hasard = 0,33).
+
+# %%
+classement = pd.concat([classement_risque(*sorties[("y_vol_1m", m)]) for m in MODES])
+classement.to_csv(RACINE / "docs" / "classement_risque.csv", index=False)
+print(classement.round(3).to_string(index=False))
+
+# %% [markdown]
+# Lecture : c'est la réponse au « OÙ ». Chaque mois, le classement des placements par risque prévu ressemble
+# fortement au classement réalisé : Spearman ≈ **0,72** (mode commun et entreprises, 0,63-0,65 pour les ETF), positif
+# **presque tous les mois** (59 ou 60 sur 60). Parmi les placements annoncés dans le tiers le plus risqué, environ
+# **71 %** y finissent vraiment (le hasard donnerait 33 %). Ridge, forêt et HAR font jeu égal, un peu mieux que la
+# simple persistance (0,66). Le modèle ne prévoit pas le gain, mais il sait **quels placements seront les plus agités**
+# le mois suivant : de quoi répartir l'argent selon le risque (pondérer par l'inverse de la volatilité prévue).
+
+# %% [markdown]
+# ## Niveaux bruts du Brent, du dollar et du cuivre : retirés des modèles (décision d'équipe du 27/11)
+# Comme le niveau de Google Trends, le prix du Brent et les niveaux du dollar et du cuivre dérivent dans le temps : un
+# modèle peut s'en servir pour « reconnaître l'époque » plutôt que la situation. Mesure faite AVANT la décision avec
+# `effet_niveaux` (Brent et dollar, résultats figés dans `docs/effet_niveaux_bruts.csv`) : sur la **volatilité**, les
+# retirer ne coûtait rien et améliorait même un peu le R² (+0,002 à +0,007) ; sur le **rendement**, la forêt perdait
+# jusqu'à 0,04 mais restait sous zéro dans les deux cas (le niveau l'aidait à reconnaître l'époque, pas à prévoir).
+# Décision : `brent`, `dollar` et `cuivre` rejoignent `NIVEAUX_BRUTS` (src/preprocessing.py) ; leurs variations
+# `_var_1m` / `_var_3m` restent. Tous les résultats de ce notebook sont donc calculés sans ces trois niveaux.
+
+# %%
+niveaux = pd.read_csv(RACINE / "docs" / "effet_niveaux_bruts.csv")  # mesure figée, faite avec les niveaux encore présents
+tn = niveaux.pivot_table(index=["cible", "mode", "modele"], columns="niveaux", values="r2")
+tn["ecart"] = tn["sans"] - tn["avec"]
+print(tn.round(4))
 
 # %%
 plis.to_csv(RACINE / "docs" / "regression_cv.csv", index=False)

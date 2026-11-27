@@ -181,3 +181,68 @@ def r2_par_regime(d, oof, y, regimes):
             lignes.append({"cible": d.cible, "mode": d.mode, "modele": nom, "regime": r,
                            "lignes": int(m.sum()), **_scores(y[m], p[m])})
     return pd.DataFrame(lignes)
+
+
+# ---------------------------------------------------------------- lot 1 (27/11) : solidité des conclusions
+def test_diebold_mariano(d: Donnees, oof, y, a="har", b="foret", lag=2) -> dict:
+    """HAR fait-il VRAIMENT mieux que la forêt, ou est-ce le hasard des plis ?
+
+    Test de Diebold-Mariano (1995) sur les prédictions hors échantillon du train : chaque mois t, écart moyen
+    des erreurs au carré sur les actifs, d_t = moyenne(e_a²) − moyenne(e_b²). H0 : E[d] = 0. Variance de
+    Newey-West (lag mois) car les écarts d'un mois à l'autre sont corrélés. d < 0 : le modèle a fait mieux.
+    Complété par le décompte simple : nombre de mois et de plis où a bat b."""
+    from scipy.stats import norm
+    dates = d.train["date"].reset_index(drop=True)
+    ok = oof[a].notna() & oof[b].notna()
+    ecart = ((y - oof[a]) ** 2 - (y - oof[b]) ** 2)[ok]
+    dt = ecart.groupby(dates[ok]).mean().sort_index().to_numpy()
+    T, moy = len(dt), dt.mean()
+    c = dt - moy
+    var = c @ c / T + 2 * sum((1 - k / (lag + 1)) * (c[k:] @ c[:-k]) / T for k in range(1, lag + 1))
+    stat = moy / np.sqrt(var / T)
+    return {"cible": d.cible, "mode": d.mode, "a": a, "b": b, "mois": T, "ecart_moyen": moy,
+            "stat_dm": stat, "p_valeur": 2 * (1 - norm.cdf(abs(stat))), "part_mois_a_gagne": float((dt < 0).mean())}
+
+
+def plis_gagnes(plis: pd.DataFrame, a="har", b="foret", cible="y_vol_1m") -> pd.DataFrame:
+    """Dans combien de plis (sur 5) le modèle a a-t-il un RMSE plus bas que b ?"""
+    p = plis[plis["cible"] == cible].pivot_table(index=["mode", "pli"], columns="modele", values="rmse")
+    g = (p[a] < p[b]).groupby("mode").agg(["sum", "count"]).rename(columns={"sum": f"plis_{a}_gagne", "count": "plis"})
+    return g.reset_index().assign(cible=cible, a=a, b=b)
+
+
+def classement_risque(d: Donnees, oof, y) -> pd.DataFrame:
+    """Le modèle dit-il OÙ sera le risque, pas seulement QUAND ? Chaque mois, corrélation de rang (Spearman)
+    entre la volatilité prévue et la volatilité réalisée des actifs. Le VIX est le même pour tous les actifs
+    un mois donné : il ne peut pas classer les actifs entre eux ; HAR et la forêt utilisent la volatilité propre
+    à chaque actif. Prédictions hors échantillon du train seulement."""
+    dates = d.train["date"].reset_index(drop=True)
+    preds = dict(oof)
+    preds["persistance"] = d.train[PERSISTANCE[d.cible]].reset_index(drop=True)
+    lignes = []
+    for nom, p in preds.items():
+        if nom == "naif":
+            continue  # même valeur pour tous les actifs : aucun classement
+        t = pd.DataFrame({"date": dates, "p": p, "y": y}).dropna()
+        rho = t.groupby("date").apply(lambda g: g["p"].corr(g["y"], method="spearman") if len(g) >= 5 else np.nan,
+                                      include_groups=False).dropna()
+        # le tiers d'actifs annoncé le plus risqué l'est-il vraiment ? part des actifs du tiers prévu le plus
+        # risqué qui finissent dans le tiers réalisé le plus risqué (hasard : 1/3)
+        t["haut_p"] = t.groupby("date")["p"].rank(pct=True) > 2 / 3
+        t["haut_y"] = t.groupby("date")["y"].rank(pct=True) > 2 / 3
+        lignes.append({"cible": d.cible, "mode": d.mode, "modele": nom, "mois": len(rho),
+                       "spearman_moyen": rho.mean(), "part_mois_positifs": float((rho > 0).mean()),
+                       "tiers_risque_juste": float(t.loc[t["haut_p"], "haut_y"].mean())})
+    return pd.DataFrame(lignes)
+
+
+def effet_niveaux(d: Donnees, variables=("brent", "dollar"), n_splits=5) -> pd.DataFrame:
+    """Que se passe-t-il si on retire des niveaux bruts qui dérivent dans le temps (Brent, dollar) ?
+    Mesure seulement : la liste officielle NIVEAUX_BRUTS (src/preprocessing.py) n'est pas modifiée."""
+    a_retirer = [v for v in variables if v in d.num_cols]
+    out = []
+    for version, dd in (("avec", d), ("sans", retirer(d, a_retirer))):
+        p, _, _ = validation_croisee(dd, n_splits, noms=("ridge", "foret"))
+        out.append(p[p["modele"].isin(["ridge", "foret"])].assign(niveaux=version))
+    return (pd.concat(out).groupby(["cible", "mode", "modele", "niveaux"])[["rmse", "r2"]].mean().reset_index()
+            .assign(retirees=",".join(a_retirer)))
