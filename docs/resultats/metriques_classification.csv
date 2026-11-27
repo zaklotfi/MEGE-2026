@@ -1,11 +1,11 @@
 cible,mode,modele,exactitude,precision,rappel,f1,auc
-y_bat_marche,commun,arbre,0.5004,0.5063,0.5393,0.4979,0.4927
-y_bat_marche,commun,foret,0.4825,0.4845,0.5917,0.523,0.4726
-y_bat_marche,commun,logistique,0.5096,0.4122,0.4323,0.4058,0.5057
+y_bat_marche,commun,arbre,0.4979,0.5012,0.5526,0.5064,0.4932
+y_bat_marche,commun,foret,0.4808,0.4834,0.5649,0.512,0.4813
+y_bat_marche,commun,logistique,0.4992,0.5185,0.4194,0.4129,0.5189
 y_bat_marche,commun,naif,0.5,0.5,1.0,0.6666,0.5
 y_bat_marche,commun,persistance,0.5146,0.5146,0.5134,0.5139,0.5129
-y_vol_haute,commun,arbre,0.4992,0.5242,0.4406,0.4276,0.5386
-y_vol_haute,commun,foret,0.5588,0.5885,0.3202,0.3547,0.5675
-y_vol_haute,commun,logistique,0.5287,0.5511,0.521,0.4778,0.5728
+y_vol_haute,commun,arbre,0.5312,0.5389,0.4346,0.4504,0.5357
+y_vol_haute,commun,foret,0.5725,0.5798,0.3255,0.3784,0.5805
+y_vol_haute,commun,logistique,0.5246,0.5492,0.4726,0.4548,0.5834
 y_vol_haute,commun,naif,0.4992,0.0,0.0,0.0,0.5
 y_vol_haute,commun,persistance,0.6583,0.5402,0.5762,0.5573,0.6056
