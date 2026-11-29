@@ -11,7 +11,7 @@ Mode commun = résultat principal ; ETF pays et entreprises = secondaires. Chaqu
 - `y_ret_1m` (R², commun) : Ridge **+0,003**, forêt −0,012, arbre −0,138, naïf −0,001. La règle demandait « aucun R² > 0 » : le Ridge la dépasse de 0,003 (+0,002 entreprises, +0,008 ETF). **Au sens strict, la règle n'est pas remplie** : on écrit donc, comme prévu, que 2023+ montre un signal absent du train. Ce signal est minuscule (0,3 % de la variance), au niveau de la moyenne : le Ridge, très freiné (alpha 10 000), prédit presque la moyenne. Aucun modèle n'est changé.
 
 ## Règle 2 · Le risque se prévoit : confirmé, et mieux qu'en validation
-- HAR, R² de `y_vol_1m` (commun) : **0,334** > 0 (validation : 0,258).
+- HAR, R² de `y_vol_1m` (commun) : **0,334** > 0 (validation : 0,273).
 - Persistance, AUC de `y_vol_haute` (commun) : **0,684** > 0,55 (validation : 0,606). ETF 0,702, entreprises 0,673.
 
 ## Règle 3 · HAR contre forêt : confirmé en mode commun
