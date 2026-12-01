@@ -5,6 +5,13 @@
 # `ffill(limit=2)` par ticker, jamais de `bfill`. Aucune médiane ici : elle est dans le Pipeline.
 
 # %%
+# Cellule de démarrage : on travaille depuis la racine du projet (Jupyter, Colab ou VS Code)
+import os, sys
+if os.path.basename(os.getcwd()) == "notebooks":
+    os.chdir("..")
+sys.path.insert(0, os.getcwd())
+
+# %%
 import pandas as pd
 from src.config import FINAL, MEGE_BRUT
 from src.preprocessing import applicabilite, charger, nettoyer, rapport_vides

@@ -7,6 +7,13 @@
 # Figures dans `docs/figures/eda_*.png`, chiffres dans `docs/eda_*.csv`.
 
 # %%
+# Cellule de démarrage : on travaille depuis la racine du projet (Jupyter, Colab ou VS Code)
+import os, sys
+if os.path.basename(os.getcwd()) == "notebooks":
+    os.chdir("..")
+sys.path.insert(0, os.getcwd())
+
+# %%
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt

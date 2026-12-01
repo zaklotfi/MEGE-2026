@@ -4,6 +4,13 @@
 # Le test 2023+ est utilisé une seule fois, samedi soir.
 
 # %%
+# Cellule de démarrage : on travaille depuis la racine du projet (Jupyter, Colab ou VS Code)
+import os, sys
+if os.path.basename(os.getcwd()) == "notebooks":
+    os.chdir("..")
+sys.path.insert(0, os.getcwd())
+
+# %%
 import pandas as pd
 from src.config import FINAL, RACINE
 from src.preprocessing import preparer

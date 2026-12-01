@@ -9,6 +9,13 @@
 # `docs/regression_presse.csv`, `docs/regression_par_regime.csv`, `docs/figures/reel_predit_*.png`.
 
 # %%
+# Cellule de démarrage : on travaille depuis la racine du projet (Jupyter, Colab ou VS Code)
+import os, sys
+if os.path.basename(os.getcwd()) == "notebooks":
+    os.chdir("..")
+sys.path.insert(0, os.getcwd())
+
+# %%
 import warnings
 import pandas as pd
 from src.config import FINAL, RACINE

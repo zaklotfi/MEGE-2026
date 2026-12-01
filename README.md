@@ -2,6 +2,26 @@
 
 Marchés Émergents et Grandes Entreprises : dataset mensuel 2016 à 2026 et projet de data mining (13 pays émergents, 27 grandes entreprises).
 
+## Pour le correcteur
+
+**Le livrable est le notebook [`notebooks/MEGE2026_notebook_final.ipynb`](notebooks/MEGE2026_notebook_final.ipynb)** : tout le projet, dans l'ordre de la méthode CRISP-DM (métier, données, préparation, modélisation, évaluation, recommandations), avec le nom de la personne responsable de chaque section. Il se lance tel quel sur Colab (sa première cellule télécharge le projet et installe les bibliothèques) ou en local après l'installation ci-dessous.
+
+**La question :** peut-on prévoir, chaque mois, le rendement et le risque (volatilité) de 40 placements avec des données gratuites ?
+**La réponse :** le rendement, non (AUC 0,50, comme pile ou face) ; le risque, oui en partie (test final 2023-2026 : AUC 0,68, R² 0,33 pour le modèle HAR), et la peur des marchés (VIX) est la variable clé.
+
+| Dossier | Contenu |
+|---|---|
+| `notebooks/` | le notebook final, et le détail de chaque partie : `01_nettoyage`, `02_eda`, `03_classification`, `04_acp_clustering`, `05_regression`, `06_anomalies` |
+| `src/` | le code : collecte (`etape2` à `etape9`), préparation (`preprocessing`), modèles (`classification`, `regression`, `non_supervise`, `anomalies`), évaluation et test final |
+| `data/final/` | le dataset (5 160 lignes = 40 actifs × 129 mois) : brut, nettoyé, régimes, items Apriori |
+| `docs/` | dictionnaire des variables, protocole et résultats du test final, tables (`resultats/`) et figures (`figures/`) |
+| `problemes.md` | chaque problème de données rencontré et la décision prise |
+| `tests/` | test de toute la chaîne sur un faux dataset (`bash tests/test_chaine.sh`) |
+
+Le test final (2023-2026) a été lancé **une seule fois**, depuis le tag `gel-avant-test`, avec des règles de lecture écrites avant : [`docs/protocole_test_final.md`](docs/protocole_test_final.md) et [`docs/resultats_test_final.md`](docs/resultats_test_final.md).
+
+**Équipe :** Mohamed Saad El Hadaoui (nettoyage, classification, anomalies) · Abdellah Elmir (exploration, régression, presse et FinBERT) · Zakaria Lotfi (chef de projet : dataset, ACP, régimes, Apriori, évaluation et KPI, test final, assemblage).
+
 Conventions et règles anti-fuite : voir [CONVENTIONS.md](CONVENTIONS.md).
 
 ## Installation (une fois, sur chaque ordinateur)

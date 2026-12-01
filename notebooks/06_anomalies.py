@@ -5,6 +5,13 @@
 # On demande le 1 % de lignes les plus isolées. Résultats : `docs/resultats/anomalies.csv`, `docs/figures/anomalies.png`.
 
 # %%
+# Cellule de démarrage : on travaille depuis la racine du projet (Jupyter, Colab ou VS Code)
+import os, sys
+if os.path.basename(os.getcwd()) == "notebooks":
+    os.chdir("..")
+sys.path.insert(0, os.getcwd())
+
+# %%
 import warnings; warnings.filterwarnings("ignore")
 import pandas as pd
 from IPython.display import Image, display
