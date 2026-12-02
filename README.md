@@ -89,7 +89,7 @@ C'est le cœur de la préparation. Un modèle qui « voit » le futur pendant so
 |---|---|---|---|
 | Battre son marché ? | aucun | AUC ≈ 0,50 | AUC ≤ 0,55 |
 | Rendement du mois suivant | aucun | R² ≤ 0 | R² ≈ 0 (+0,003 au mieux) |
-| Mois agité ? | règle de persistance | AUC 0,61 | **AUC 0,68** |
+| Mois agité ? | règle de persistance | AUC 0,62 | **AUC 0,68** |
 | Volatilité du mois suivant | HAR (3 nombres) | R² 0,27 | **R² 0,33** (forêt 0,32) |
 | Où sera le risque ? | classement HAR | – | le tiers annoncé le plus risqué l'est vraiment **65 %** du temps (33 % au hasard) |
 
