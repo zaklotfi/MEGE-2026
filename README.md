@@ -43,7 +43,17 @@
 | les données | [`data/final/`](data/final/) |
 | le code figé avant le test | le tag [`gel-avant-test`](https://github.com/zaklotfi/MEGE-2026/tree/gel-avant-test) |
 
-Le rôle de chaque dossier est détaillé plus bas, en section 8.
+**Les dossiers du dépôt**
+
+| Dossier | Contenu |
+|---|---|
+| [`notebooks/`](notebooks/) | le notebook final, et le détail de chaque partie : `01_nettoyage`, `02_eda`, `03_classification`, `04_acp_clustering`, `05_regression`, `06_anomalies` |
+| [`src/`](src/) | le code : collecte (`etape2` à `etape9`), préparation (`preprocessing`), modèles (`classification`, `regression`, `non_supervise`, `anomalies`), évaluation et test final |
+| [`data/final/`](data/final/) | le dataset : brut, nettoyé, régimes de marché, items Apriori |
+| [`docs/`](docs/) | dictionnaire des variables, protocole et résultats du test final, tables (`resultats/`) et figures (`figures/`) |
+| [`problemes.md`](problemes.md) | chaque problème de données et la décision prise |
+| [`CONVENTIONS.md`](CONVENTIONS.md) | conventions de nommage et règles anti-fuite de l'équipe |
+| [`tests/`](tests/) | test de toute la chaîne sur un faux dataset |
 
 ---
 
@@ -176,15 +186,7 @@ Biais du survivant (les 27 entreprises sont les géants d'aujourd'hui) ; une seu
 
 ## 8. Organisation du dépôt
 
-| Dossier | Contenu |
-|---|---|
-| [`notebooks/`](notebooks/) | le notebook final, et le détail de chaque partie : `01_nettoyage`, `02_eda`, `03_classification`, `04_acp_clustering`, `05_regression`, `06_anomalies` |
-| [`src/`](src/) | le code : collecte (`etape2` à `etape9`), préparation (`preprocessing`), modèles (`classification`, `regression`, `non_supervise`, `anomalies`), évaluation et test final |
-| [`data/final/`](data/final/) | le dataset : brut, nettoyé, régimes de marché, items Apriori |
-| [`docs/`](docs/) | dictionnaire des variables, protocole et résultats du test final, tables (`resultats/`) et figures (`figures/`) |
-| [`problemes.md`](problemes.md) | chaque problème de données et la décision prise |
-| [`CONVENTIONS.md`](CONVENTIONS.md) | conventions de nommage et règles anti-fuite de l'équipe |
-| [`tests/`](tests/) | test de toute la chaîne sur un faux dataset |
+Voir la [carte du projet](#carte-du-projet--où-trouver-quoi) en haut de cette page : les sections du notebook, les dossiers et où trouver chaque résultat.
 
 ## 9. Équipe
 
