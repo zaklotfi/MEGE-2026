@@ -8,6 +8,45 @@
 
 ---
 
+## Carte du projet : où trouver quoi
+
+**Astuce Colab.** L'icône **☰ Sommaire** (barre de gauche) affiche la liste des sections : un clic y emmène directement. **Ctrl+F** cherche un mot dans tout le notebook.
+
+**Dans le notebook final**
+
+| Section | Ce qu'on y trouve | Qui | Code d'origine |
+|---|---|---|---|
+| Début | résumé en 3 phrases, sommaire, comment exécuter | | |
+| 1. Métier | la question de l'investisseur, les 4 cibles, le critère de réussite | Zakaria | |
+| 2.1 Dataset | 40 placements × 129 mois, les sources, la construction | Zakaria | [`src/etape2…9_*.py`](src/) |
+| 2.2 Exploration (EDA) | graphiques, corrélations | Abdellah | [`notebooks/02_eda.ipynb`](notebooks/02_eda.ipynb) |
+| 3. Préparation | découpage dans le temps, nettoyage, anti-fuite | Mohamed | [`src/preprocessing.py`](src/preprocessing.py) |
+| 4.1 Classification | battre le marché ? mois agité ? et résultats par régime | Mohamed | [`src/classification.py`](src/classification.py) |
+| 4.2 Régression | rendement et volatilité du mois suivant, Ridge | Abdellah | [`src/regression.py`](src/regression.py) |
+| 5.1 à 5.4 Non supervisé | ACP, régimes de marché, familles de placements, Apriori | Zakaria | [`src/non_supervise.py`](src/non_supervise.py) |
+| 5.5 Anomalies | forêt d'isolement : les cas « bizarres » (un placement, un mois) | Mohamed | [`src/anomalies.py`](src/anomalies.py) |
+| 6. Presse | les articles de presse et FinBERT | Abdellah | [`src/etape6bis_*.py`](src/) |
+| 7.1 à 7.5 Évaluation | métriques, sur-apprentissage, KPI en euros, modèle retenu | Zakaria | [`src/evaluation.py`](src/evaluation.py) |
+| 7.6 Test final | 2023-2026, ouvert une seule fois | Zakaria | [`src/test_final.py`](src/test_final.py) |
+| 8 à 10 | recommandations, limites, conclusion, travail d'équipe | tous | |
+
+**Je cherche… → j'ouvre**
+
+| Je cherche | J'ouvre |
+|---|---|
+| le sens d'une variable | [`docs/dictionnaire_variables.md`](docs/dictionnaire_variables.md) |
+| les règles du test final | [`docs/protocole_test_final.md`](docs/protocole_test_final.md) |
+| les résultats du test final | [`docs/resultats_test_final.md`](docs/resultats_test_final.md) |
+| les graphiques | [`docs/figures/`](docs/figures/) |
+| les scores de classification | [`docs/classification_cv.csv`](docs/classification_cv.csv) |
+| les scores de régression | [`docs/regression_cv.csv`](docs/regression_cv.csv) |
+| les données | [`data/final/`](data/final/) |
+| le code figé avant le test | le tag [`gel-avant-test`](https://github.com/zaklotfi/MEGE-2026/tree/gel-avant-test) |
+
+Le rôle de chaque dossier est détaillé plus bas, en section 8.
+
+---
+
 ## En trois phrases
 
 1. **Le sens du marché ne se devine pas** : savoir si un placement va monter ou battre son marché le mois suivant, aucun modèle n'y arrive mieux que pile ou face (AUC ≈ 0,50).
